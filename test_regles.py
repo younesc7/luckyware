@@ -16,3 +16,33 @@ def test_socket_compatible():
 def test_ryzen_am5_sur_carte_am4_refuse():
     config = {"cpu": comp("cpu", "cpu03"), "carte_mere": comp("carte_mere", "cm01")}
     assert len(verifier_socket(config)) == 1
+
+from regles import verifier_socket, verifier_ram
+
+
+def faire_config(cpu, carte_mere, ram):
+    return {
+        "cpu": comp("cpu", cpu),
+        "carte_mere": comp("carte_mere", carte_mere),
+        "ram": comp("ram", ram),
+    }
+
+
+def test_ram_compatible():
+    config = faire_config("cpu03", "cm05", "ram04")
+    assert verifier_ram(config) == []
+
+
+def test_ram_ddr5_sur_carte_ddr4_refusee():
+    config = faire_config("cpu01", "cm01", "ram04")
+    assert len(verifier_ram(config)) == 1
+
+
+def test_cpu_ddr4_sur_carte_ddr5_refuse():
+    config = faire_config("cpu01", "cm10", "ram04")
+    assert len(verifier_ram(config)) == 1
+
+
+def test_intel_12400f_accepte_ddr4_et_ddr5():
+    assert verifier_ram(faire_config("cpu08", "cm10", "ram04")) == []
+    assert verifier_ram(faire_config("cpu08", "cm08", "ram02")) == []

@@ -32,3 +32,27 @@ def verifier_ram(config):
             f"{carte['slots_ram']} slots sur {carte['modele']}."
         )
     return erreurs
+
+CONSO_AUTRES_W = 100
+MARGE_ALIM = 1.2
+
+def verifier_alimentation(config):
+    erreurs = []
+    cpu = config["cpu"]
+    gpu = config["gpu"]
+    alim = config["alimentation"]
+    conso = cpu["tdp_w"] + gpu["tdp_w"] + CONSO_AUTRES_W
+    minimum = conso * MARGE_ALIM
+    if alim["puissance_w"] < minimum:
+        erreurs.append(
+            f"Alimentation trop faible : consommation estimée {conso} W "
+            f"(avec marge : {round(minimum)} W minimum), mais "
+            f"{alim['modele']} ne fait que {alim['puissance_w']} W."
+        )
+    if alim["puissance_w"] < gpu["alim_conseillee_w"]:
+        erreurs.append(
+            f"{gpu['modele']} demande une alimentation de "
+            f"{gpu['alim_conseillee_w']} W minimum, mais {alim['modele']} "
+            f"fait {alim['puissance_w']} W."
+        )
+    return erreurs

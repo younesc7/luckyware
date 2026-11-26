@@ -5,6 +5,8 @@ from regles import (
     verifier_alimentation,
     verifier_boitier,
     verifier_refroidissement,
+    valider_config,
+    prix_total,
 )
 
 CATALOGUE = charger_catalogue()
@@ -129,3 +131,50 @@ def test_refroidisseur_socket_non_supporte():
     config["refroidissement"] = dict(config["refroidissement"])
     config["refroidissement"]["sockets_supportes"] = ["AM4"]
     assert len(verifier_refroidissement(config)) == 1
+
+
+
+CONFIG_VALIDE_IDS = {
+    "cpu": "cpu03",
+    "carte_mere": "cm05",
+    "ram": "ram04",
+    "gpu": "gpu05",
+    "alimentation": "psu03",
+    "boitier": "box01",
+    "stockage": "sto01",
+    "refroidissement": "ref02",
+}
+
+
+def config_complete(ids):
+    return {cat: comp(cat, id_composant) for cat, id_composant in ids.items()}
+
+
+def test_config_complete_valide():
+    config = config_complete(CONFIG_VALIDE_IDS)
+    assert valider_config(config) == []
+
+
+def test_prix_total():
+    config = config_complete(CONFIG_VALIDE_IDS)
+    assert prix_total(config) == 1403
+
+
+def test_config_pleine_d_erreurs():
+    ids = dict(CONFIG_VALIDE_IDS)
+    ids.update({
+        "carte_mere": "cm01",
+        "gpu": "gpu10",
+        "alimentation": "psu01",
+        "boitier": "box04",
+        "refroidissement": "ref04",
+    })
+    erreurs = valider_config(config_complete(ids))
+    assert len(erreurs) == 6
+
+
+def test_config_incomplete():
+    ids = dict(CONFIG_VALIDE_IDS)
+    del ids["gpu"]
+    erreurs = valider_config(config_complete(ids))
+    assert len(erreurs) == 1

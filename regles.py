@@ -98,3 +98,26 @@ def verifier_refroidissement(config):
             f"maximum, insuffisant pour {cpu['modele']} ({cpu['tdp_w']} W)."
         )
     return erreurs
+
+
+CATEGORIES_OBLIGATOIRES = [
+    "cpu", "carte_mere", "ram", "gpu",
+    "alimentation", "boitier", "stockage", "refroidissement",
+]
+
+
+def valider_config(config):
+    manquantes = [c for c in CATEGORIES_OBLIGATOIRES if c not in config]
+    if manquantes:
+        return [f"Composants manquants : {', '.join(manquantes)}."]
+    erreurs = []
+    erreurs += verifier_socket(config)
+    erreurs += verifier_ram(config)
+    erreurs += verifier_alimentation(config)
+    erreurs += verifier_boitier(config)
+    erreurs += verifier_refroidissement(config)
+    return erreurs
+
+
+def prix_total(config):
+    return sum(composant["prix_eur"] for composant in config.values())

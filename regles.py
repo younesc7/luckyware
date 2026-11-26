@@ -56,3 +56,45 @@ def verifier_alimentation(config):
             f"fait {alim['puissance_w']} W."
         )
     return erreurs
+
+
+def verifier_boitier(config):
+    erreurs = []
+    carte = config["carte_mere"]
+    gpu = config["gpu"]
+    refroidissement = config["refroidissement"]
+    boitier = config["boitier"]
+    if carte["format"] not in boitier["formats_supportes"]:
+        erreurs.append(
+            f"Le boîtier {boitier['modele']} n'accepte pas le format "
+            f"{carte['format']} de la carte mère {carte['modele']}."
+        )
+    if gpu["longueur_mm"] > boitier["gpu_max_mm"]:
+        erreurs.append(
+            f"{gpu['modele']} fait {gpu['longueur_mm']} mm mais le boîtier "
+            f"{boitier['modele']} accepte {boitier['gpu_max_mm']} mm maximum."
+        )
+    if refroidissement["hauteur_mm"] > boitier["cooler_max_mm"]:
+        erreurs.append(
+            f"{refroidissement['modele']} fait {refroidissement['hauteur_mm']} mm "
+            f"de haut mais le boîtier {boitier['modele']} accepte "
+            f"{boitier['cooler_max_mm']} mm maximum."
+        )
+    return erreurs
+
+
+def verifier_refroidissement(config):
+    erreurs = []
+    cpu = config["cpu"]
+    refroidissement = config["refroidissement"]
+    if cpu["socket"] not in refroidissement["sockets_supportes"]:
+        erreurs.append(
+            f"{refroidissement['modele']} ne supporte pas le socket "
+            f"{cpu['socket']} de {cpu['modele']}."
+        )
+    if cpu["tdp_w"] > refroidissement["tdp_max_w"]:
+        erreurs.append(
+            f"{refroidissement['modele']} dissipe {refroidissement['tdp_max_w']} W "
+            f"maximum, insuffisant pour {cpu['modele']} ({cpu['tdp_w']} W)."
+        )
+    return erreurs

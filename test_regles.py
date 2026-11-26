@@ -1,5 +1,11 @@
 from catalogue import charger_catalogue, trouver
-from regles import verifier_socket, verifier_ram, verifier_alimentation
+from regles import (
+    verifier_socket,
+    verifier_ram,
+    verifier_alimentation,
+    verifier_boitier,
+    verifier_refroidissement,
+)
 
 CATALOGUE = charger_catalogue()
 
@@ -70,3 +76,56 @@ def test_rtx_5080_sur_alim_550w_refusee():
 def test_alim_sous_la_recommandation_du_gpu():
     config = faire_config_alim("cpu03", "gpu06", "psu02")
     assert len(verifier_alimentation(config)) == 1
+
+
+def faire_config_boitier(carte_mere, gpu, refroidissement, boitier):
+    return {
+        "carte_mere": comp("carte_mere", carte_mere),
+        "gpu": comp("gpu", gpu),
+        "refroidissement": comp("refroidissement", refroidissement),
+        "boitier": comp("boitier", boitier),
+    }
+
+
+def test_boitier_compatible():
+    config = faire_config_boitier("cm05", "gpu05", "ref02", "box01")
+    assert verifier_boitier(config) == []
+
+
+def test_carte_atx_dans_boitier_matx_refusee():
+    config = faire_config_boitier("cm05", "gpu01", "ref01", "box06")
+    assert len(verifier_boitier(config)) == 1
+
+
+def test_rtx_5080_trop_longue_pour_le_boitier_north():
+    config = faire_config_boitier("cm05", "gpu10", "ref02", "box04")
+    assert len(verifier_boitier(config)) == 1
+
+
+def test_noctua_trop_haut_pour_le_nzxt_h5():
+    config = faire_config_boitier("cm05", "gpu01", "ref04", "box02")
+    assert len(verifier_boitier(config)) == 1
+
+
+def faire_config_refroidissement(cpu, refroidissement):
+    return {
+        "cpu": comp("cpu", cpu),
+        "refroidissement": comp("refroidissement", refroidissement),
+    }
+
+
+def test_refroidissement_compatible():
+    config = faire_config_refroidissement("cpu03", "ref02")
+    assert verifier_refroidissement(config) == []
+
+
+def test_refroidisseur_trop_faible_pour_le_ryzen_9():
+    config = faire_config_refroidissement("cpu07", "ref03")
+    assert len(verifier_refroidissement(config)) == 1
+
+
+def test_refroidisseur_socket_non_supporte():
+    config = faire_config_refroidissement("cpu03", "ref01")
+    config["refroidissement"] = dict(config["refroidissement"])
+    config["refroidissement"]["sockets_supportes"] = ["AM4"]
+    assert len(verifier_refroidissement(config)) == 1

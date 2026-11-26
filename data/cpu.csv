@@ -1,0 +1,12 @@
+id,marque,modele,prix_eur,socket,coeurs,threads,tdp_w,type_ram,igpu,perf_score
+cpu01,AMD,Ryzen 5 5600,125,AM4,6,12,65,DDR4,non,55
+cpu02,AMD,Ryzen 7 5700X3D,200,AM4,8,16,105,DDR4,non,68
+cpu03,AMD,Ryzen 5 7600,190,AM5,6,12,65,DDR5,oui,65
+cpu04,AMD,Ryzen 5 9600X,230,AM5,6,12,65,DDR5,oui,72
+cpu05,AMD,Ryzen 7 9700X,290,AM5,8,16,65,DDR5,oui,78
+cpu06,AMD,Ryzen 7 7800X3D,380,AM5,8,16,120,DDR5,oui,88
+cpu07,AMD,Ryzen 9 7950X,450,AM5,16,32,170,DDR5,oui,92
+cpu08,Intel,Core i5-12400F,120,LGA1700,6,12,65,DDR4|DDR5,non,52
+cpu09,Intel,Core i5-14600K,270,LGA1700,14,20,125,DDR4|DDR5,oui,80
+cpu10,Intel,Core i7-14700K,360,LGA1700,20,28,125,DDR4|DDR5,oui,86
+cpu11,Intel,Core Ultra 5 245K,280,LGA1851,14,14,125,DDR5,oui,78

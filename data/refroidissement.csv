@@ -1,0 +1,7 @@
+id,marque,modele,prix_eur,type,sockets_supportes,hauteur_mm,tdp_max_w
+ref01,Thermalright,Assassin X 120 SE,20,air,AM4|AM5|LGA1700|LGA1851,148,180
+ref02,Thermalright,Peerless Assassin 120 SE,38,air,AM4|AM5|LGA1700|LGA1851,155,245
+ref03,be quiet!,Pure Rock 2,40,air,AM4|AM5|LGA1700|LGA1851,155,150
+ref04,Noctua,NH-D15 G2,150,air,AM4|AM5|LGA1700|LGA1851,168,300
+ref05,Arctic,Liquid Freezer III 240,85,AIO,AM4|AM5|LGA1700|LGA1851,0,300
+ref06,Arctic,Liquid Freezer III 360,110,AIO,AM4|AM5|LGA1700|LGA1851,0,350

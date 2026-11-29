@@ -64,16 +64,10 @@ STYLE = """
 .stApp {
   background-color: var(--lin);
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/><feComponentTransfer><feFuncA type='table' tableValues='0 .13'/></feComponentTransfer></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
-  color: var(--encre);
 }
 .stApp header { background: transparent; }
-.stApp header *, .stApp [data-testid="stMarkdownContainer"], .stApp [data-testid="stCaptionContainer"],
-.stApp [data-testid="stSpinner"], .stApp [data-testid="stTable"] th, .stApp [data-testid="stTable"] td {
-  color: var(--encre);
-}
 .stApp [data-testid="stTable"] table { background: #FBF7EC; }
-.stApp [data-testid="stTable"] th { background: #EFE5CF; font-family: Georgia, serif; }
-.stApp [data-testid="stTable"] th, .stApp [data-testid="stTable"] td { border-color: #DCCFB4; }
+.stApp [data-testid="stTable"] th { font-family: Georgia, serif; }
 
 /* Barre latérale : panneau en jean avec coutures */
 [data-testid="stSidebar"] {
@@ -84,7 +78,6 @@ STYLE = """
   box-shadow: inset -6px 0 12px rgba(0,0,0,.25);
 }
 [data-testid="stSidebar"] > div:first-child { border-right: 2px dashed rgba(232,163,60,.75); margin-right: 8px; }
-[data-testid="stSidebar"] * { color: #F7F1E3; }
 .scene-lucky { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 8px; }
 .scene-lucky img { width: 210px; height: auto; filter: drop-shadow(0 10px 10px rgba(0,0,0,.35)); }
 .ecusson {
@@ -128,15 +121,11 @@ STYLE = """
   font-family: Georgia, serif; font-size: 22px; font-weight: 700; color: var(--brun);
   text-shadow: 0 1px 0 #fff; margin: 6px 0 2px;
 }
-.stApp h3 { font-family: Georgia, serif !important; color: var(--brun) !important; }
-
-/* Points d'attention : petite étiquette papier jaune */
+/* Points d'attention : petite étiquette papier jaune (couleurs fournies par le thème) */
 .stApp [data-testid="stAlert"] > div {
-  background: #FFF1CF; border: 1px solid #E5C77E; border-left: 5px solid var(--couture);
-  border-radius: 10px; box-shadow: 0 2px 4px rgba(80,60,30,.12);
+  border: 1px solid #E5C77E; border-left: 5px solid var(--couture);
+  box-shadow: 0 2px 4px rgba(80,60,30,.12);
 }
-.stApp [data-testid="stAlert"] * { color: #5A3E10 !important; }
-[data-testid="stChatInput"] > div:focus-within { border-color: var(--jean) !important; }
 </style>
 """
 

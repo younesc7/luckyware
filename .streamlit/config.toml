@@ -1,0 +1,25 @@
+# Thème LuckyWare : lin, papier, jean et cuir (voir la charte dans CLAUDE.md)
+
+[theme]
+base = "light"
+primaryColor = "#3A6699"             # jean
+backgroundColor = "#EFE8D8"          # lin
+secondaryBackgroundColor = "#FFFDF7" # papier
+textColor = "#3B2F22"                # encre brune
+linkColor = "#22436C"
+borderColor = "#DCCFB4"
+headingFont = "Georgia, 'Times New Roman', serif"
+baseRadius = "large"
+buttonRadius = "full"
+showWidgetBorder = true
+dataframeBorderColor = "#DCCFB4"
+dataframeHeaderBackgroundColor = "#EFE5CF"
+dataframeHeaderTextColor = "#5A4630"
+yellowBackgroundColor = "#FFF1CF"    # encadrés « À savoir »
+yellowTextColor = "#5A3E10"
+
+[theme.sidebar]
+backgroundColor = "#22436C"          # jean foncé
+secondaryBackgroundColor = "#2E5585"
+textColor = "#F7F1E3"
+borderColor = "#E8A33C"              # couture orange

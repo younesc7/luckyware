@@ -1,0 +1,102 @@
+from regles import (
+    valider_config,
+    prix_total,
+    verifier_socket,
+    verifier_ram,
+    verifier_alimentation,
+)
+
+PROFILS = {
+        "gaming": {"cpu": 0.35, "gpu": 0.65, "ram": 0.10, "prix": 0.05},
+    "creation": {"cpu": 0.50, "gpu": 0.30, "ram": 0.20, "prix": 0.05},
+    "bureautique": {"cpu": 0.30, "gpu": 0.05, "ram": 0.10, "prix": 0.55},
+}
+
+
+def completer(catalogue, base, budget):
+    meilleure = None
+    for refroidissement in catalogue["refroidissement"]:
+        for boitier in catalogue["boitier"]:
+            config = dict(base, refroidissement=refroidissement, boitier=boitier)
+            if valider_config(config, budget):
+                continue
+            if meilleure is None or prix_total(config) < prix_total(meilleure):
+                meilleure = config
+    return meilleure
+
+
+def generer_configs(catalogue, budget):
+    stockage = min(
+        (
+            s
+            for s in catalogue["stockage"]
+            if s["capacite_go"] >= 1000 and s["type"] in ("NVMe", "SATA")
+        ),
+        key=lambda s: s["prix_eur"],
+    )
+    configs = []
+    for cpu in catalogue["cpu"]:
+        for carte in catalogue["carte_mere"]:
+            if verifier_socket({"cpu": cpu, "carte_mere": carte}):
+                continue
+            for ram in catalogue["ram"]:
+                if verifier_ram({"cpu": cpu, "carte_mere": carte, "ram": ram}):
+                    continue
+                for gpu in catalogue["gpu"]:
+                    for alim in catalogue["alimentation"]:
+                        if verifier_alimentation(
+                            {"cpu": cpu, "gpu": gpu, "alimentation": alim}
+                        ):
+                            continue
+                        base = {
+                            "cpu": cpu,
+                            "carte_mere": carte,
+                            "ram": ram,
+                            "gpu": gpu,
+                            "alimentation": alim,
+                            "stockage": stockage,
+                        }
+                        if prix_total(base) > budget:
+                            continue
+                        config = completer(catalogue, base, budget)
+                        if config is not None:
+                            configs.append(config)
+    return configs
+
+
+def score(config, profil, budget):
+    p = PROFILS[profil]
+    ram_score = min(config["ram"]["capacite_go"], 64) / 64 * 100
+    prix_score = 100 - 100 * prix_total(config) / budget
+    return (
+        p["cpu"] * config["cpu"]["perf_score"]
+        + p["gpu"] * config["gpu"]["perf_score"]
+        + p["ram"] * ram_score
+        + p["prix"] * prix_score
+    )
+
+
+def meilleures_configs(catalogue, budget, profil, nombre=5):
+    configs = generer_configs(catalogue, budget)
+    configs.sort(key=lambda c: score(c, profil, budget), reverse=True)
+    choisies = []
+    deja_vus = set()
+    for config in configs:
+        cle = (config["cpu"]["id"], config["gpu"]["id"])
+        if cle in deja_vus:
+            continue
+        deja_vus.add(cle)
+        choisies.append(config)
+        if len(choisies) == nombre:
+            break
+    return choisies
+
+
+if __name__ == "__main__":
+    from catalogue import charger_catalogue
+
+    catalogue = charger_catalogue()
+    for config in meilleures_configs(catalogue, 1200, "gaming", nombre=3):
+        print(f"--- {prix_total(config)} € (score {score(config, 'gaming', 1200):.1f})")
+        for cat, c in config.items():
+            print(f"  {cat:16} {c['marque']} {c['modele']} ({c['prix_eur']} €)")

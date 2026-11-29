@@ -1,10 +1,59 @@
 import streamlit as st
 
-st.title("LuckyWare")
-st.write("Trouve le meilleur PC pour ton budget.")
+from ia import proposer
+from regles import prix_total
 
-budget = st.number_input("Ton budget (€)", min_value=300, max_value=5000, value=1200, step=50)
-usage = st.selectbox("Usage principal", ["Gaming", "Bureautique", "Montage vidéo"])
+PROFILS = {
+    "Gaming": "gaming",
+    "Création / montage": "creation",
+    "Bureautique": "bureautique",
+}
 
-if st.button("Trouver ma config"):
-    st.success(f"Budget : {budget} € | Usage : {usage}")
+LIBELLES = {
+    "cpu": "Processeur",
+    "carte_mere": "Carte mère",
+    "ram": "Mémoire RAM",
+    "gpu": "Carte graphique",
+    "alimentation": "Alimentation",
+    "boitier": "Boîtier",
+    "stockage": "Stockage",
+    "refroidissement": "Refroidissement",
+}
+
+st.set_page_config(page_title="LuckyWare", page_icon="🍀")
+st.title("LuckyWare 🍀")
+st.write(
+    "Dis-moi ton budget et ton usage : je te propose une configuration PC "
+    "compatible, avec le prix total et les explications."
+)
+
+with st.form("formulaire"):
+    budget = st.number_input(
+        "Budget (€)", min_value=300, max_value=5000, value=1200, step=50
+    )
+    usage = st.selectbox("Usage principal", list(PROFILS))
+    precisions = st.text_area(
+        "Précisions (facultatif)",
+        placeholder="Ex : je joue en 1440p, je veux un PC silencieux et évolutif",
+    )
+    envoye = st.form_submit_button("Trouver ma config")
+
+if envoye:
+    with st.spinner("Recherche de la meilleure configuration..."):
+        config, explication = proposer(budget, PROFILS[usage], precisions)
+    if config is None:
+        st.error(explication)
+    else:
+        st.subheader("Ta configuration")
+        lignes = [
+            {
+                "Catégorie": LIBELLES[cat],
+                "Composant": f"{c['marque']} {c['modele']}",
+                "Prix (€)": c["prix_eur"],
+            }
+            for cat, c in config.items()
+        ]
+        st.table(lignes)
+        st.metric("Prix total", f"{prix_total(config)} €")
+        st.subheader("Pourquoi cette config ?")
+        st.write(explication)

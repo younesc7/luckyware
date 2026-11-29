@@ -69,37 +69,34 @@ STYLE = """
 .stApp [data-testid="stTable"] table { background: #FBF7EC; }
 .stApp [data-testid="stTable"] th { font-family: Georgia, serif; }
 
-/* Barre latérale : panneau en jean avec coutures */
-[data-testid="stSidebar"] {
-  background-color: var(--jean-fonce);
-  background-image:
-    repeating-linear-gradient(-35deg, rgba(255,255,255,.07) 0 2px, transparent 2px 6px),
-    linear-gradient(180deg, #4A79B3, #22436C);
-  box-shadow: inset -6px 0 12px rgba(0,0,0,.25);
-}
-[data-testid="stSidebar"] > div:first-child { border-right: 2px dashed rgba(232,163,60,.75); margin-right: 8px; }
-.scene-lucky { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 8px; }
-.scene-lucky img { width: 210px; height: auto; filter: drop-shadow(0 10px 10px rgba(0,0,0,.35)); }
+[data-testid="stMainBlockContainer"], [data-testid="stBottomBlockContainer"] { max-width: 980px; margin: 0 auto; }
+
+/* Avatar de Lucky à côté de ses messages */
+.avatar-lucky { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.avatar-lucky img { width: 100%; max-width: 132px; height: auto; filter: drop-shadow(0 6px 6px rgba(0,0,0,.28)); }
+.avatar-lucky.petit img { max-width: 48px; margin-top: 2px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
 .ecusson {
-  font-family: Georgia, serif; font-weight: 700; font-size: 15px; color: var(--brun) !important;
-  background: linear-gradient(180deg, #F6E7C8, #E3C99A); padding: 6px 18px; border-radius: 999px;
-  outline: 2px dashed rgba(90,70,48,.45); outline-offset: -5px;
-  box-shadow: 0 3px 6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.7);
+  font-family: Georgia, serif; font-weight: 700; font-size: 11px; color: var(--brun) !important;
+  background: linear-gradient(180deg, #F6E7C8, #E3C99A); padding: 3px 10px; border-radius: 999px;
+  outline: 1.5px dashed rgba(90,70,48,.45); outline-offset: -4px; white-space: nowrap;
+  box-shadow: 0 2px 4px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.7);
 }
 
-/* Bulles de discussion */
-[data-testid="stChatMessage"] {
-  background: var(--papier); border: 1px solid #DCCFB4; border-radius: 18px; padding: 14px 16px;
-  box-shadow: 0 2px 0 #fff inset, 0 4px 10px rgba(80,60,30,.12);
+/* Bulles façon messagerie : Lucky à gauche (papier), toi à droite (jean) */
+[class*="st-key-lucky-"] {
+  width: fit-content !important; max-width: 100%;
+  background: var(--papier); border: 1px solid #DCCFB4; border-radius: 4px 20px 20px 20px;
+  padding: 12px 18px; box-shadow: 0 2px 0 #fff inset, 0 4px 10px rgba(80,60,30,.12);
 }
-[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+[class*="st-key-moi-"] {
+  width: fit-content !important; max-width: 100%; margin-left: auto;
   background-color: var(--jean);
   background-image: repeating-linear-gradient(-35deg, rgba(255,255,255,.06) 0 2px, transparent 2px 6px);
-  border: 1px solid var(--jean-fonce);
-  outline: 2px dashed rgba(232,163,60,.8); outline-offset: -7px;
+  border: 1px solid var(--jean-fonce); border-radius: 20px 4px 20px 20px; padding: 10px 18px;
+  outline: 2px dashed rgba(232,163,60,.8); outline-offset: -6px;
+  box-shadow: 0 4px 10px rgba(30,50,80,.18);
 }
-[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) * { color: #fff; }
-[data-testid="stChatMessageAvatarUser"] { background: var(--couture); }
+[class*="st-key-moi-"] * { color: #fff !important; }
 
 /* Boutons façon étiquette en cuir */
 .stButton > button {
@@ -283,21 +280,46 @@ def chercher():
 # ---------------------------------------------------------------------------
 # Affichage
 # ---------------------------------------------------------------------------
-def lucky_html(humeur):
-    """Lucky en image SVG : ses animations CSS tournent à l'intérieur de l'image."""
+def svg_en_src(svg):
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode()
+
+
+FAVICON_SRC = svg_en_src(Path(FAVICON).read_text(encoding="utf-8"))
+
+
+def avatar_html(humeur=None):
+    """Lucky animé (dernier message) ou petite icône fixe (anciens messages).
+
+    Lucky est une image SVG : ses animations CSS tournent à l'intérieur de l'image.
+    """
+    if humeur is None:
+        return f'<div class="avatar-lucky petit"><img src="{FAVICON_SRC}" alt="Lucky"></div>'
     svg = LUCKY_ANIME.replace('class="lucky"', f'class="lucky humeur-{humeur}"', 1)
-    src = "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode()
-    return (f'<div class="scene-lucky"><img src="{src}" alt="Lucky : {HUMEURS[humeur]}">'
+    return (f'<div class="avatar-lucky"><img src="{svg_en_src(svg)}" alt="Lucky : {HUMEURS[humeur]}">'
             f'<div class="ecusson">{HUMEURS[humeur]}</div></div>')
 
 
-def afficher_lucky(zone, humeur):
-    zone.markdown(lucky_html(humeur), unsafe_allow_html=True)
+def bulle_lucky(cle, humeur=None, large=False):
+    """Colonne avatar à gauche + bulle papier. Renvoie la bulle pour y écrire."""
+    if large:
+        col_avatar, col_bulle = st.columns([1.5, 8.5], gap="small")
+    else:
+        col_avatar, col_bulle, _ = st.columns([1.5, 6.5, 2], gap="small")
+    col_avatar.markdown(avatar_html(humeur), unsafe_allow_html=True)
+    return col_bulle.container(key=f"lucky-{cle}")
 
 
-def afficher_message(msg):
-    avatar = FAVICON if msg["role"] == "assistant" else "user"
-    with st.chat_message(msg["role"], avatar=avatar):
+def bulle_moi(cle, texte):
+    _, col_bulle = st.columns([2.5, 7.5])
+    with col_bulle.container(key=f"moi-{cle}"):
+        st.markdown(texte)
+
+
+def afficher_message(i, msg, humeur=None):
+    if msg["role"] == "user":
+        bulle_moi(i, msg["texte"])
+        return
+    with bulle_lucky(i, humeur, large="config" in msg):
         st.markdown(msg["texte"])
         if "config" in msg:
             config = msg["config"]
@@ -322,54 +344,46 @@ def repondre_par_bouton(texte):
     st.session_state.entree = texte
 
 
-st.set_page_config(page_title="LuckyWare", page_icon=FAVICON, layout="centered",
-                   initial_sidebar_state="expanded")
+st.set_page_config(page_title="LuckyWare", page_icon=FAVICON, layout="wide")
 st.markdown(STYLE, unsafe_allow_html=True)
 
 if "messages" not in st.session_state:
     initialiser()
 
-with st.sidebar:
-    scene = st.empty()
-    afficher_lucky(scene, st.session_state.humeur)
-    st.write("")
-    if st.button("🔄 Nouvelle conversation", use_container_width=True):
-        initialiser()
-        st.rerun()
-    st.caption("Lucky vérifie la compatibilité de chaque pièce (socket, RAM, alimentation, "
-               "boîtier, refroidissement) et reste dans ton budget.")
-
-st.image(LOGO, width=380)
-
-for message in st.session_state.messages:
-    afficher_message(message)
-
-# Réponses rapides selon l'étape
-etape = st.session_state.etape
-if etape == "budget":
-    colonnes = st.columns(4)
-    for col, montant in zip(colonnes, (800, 1200, 1800, 2500)):
-        col.button(f"{montant} €", on_click=repondre_par_bouton, args=(f"{montant} €",),
-                   use_container_width=True)
-elif etape == "usage":
-    colonnes = st.columns(3)
-    for col, libelle in zip(colonnes, PROFILS):
-        col.button(libelle, on_click=repondre_par_bouton, args=(libelle,), use_container_width=True)
-elif etape == "precisions":
-    st.button("Pas de précisions", on_click=repondre_par_bouton, args=("Non",))
-
+# Le message est traité avant l'affichage, pour que Lucky réagisse tout de suite
 saisie = st.chat_input("Écris ton message à Lucky…")
 entree = saisie or st.session_state.pop("entree", None)
-
 if entree:
-    deja_affiches = len(st.session_state.messages)
     traiter(entree)
-    if st.session_state.etape == "recherche":
-        # Lucky réfléchit pendant que le programme cherche la meilleure config
-        afficher_lucky(scene, "reflechit")
-        for message in st.session_state.messages[deja_affiches:]:
-            afficher_message(message)
-        with st.chat_message("assistant", avatar=FAVICON):
-            with st.spinner("Je compare les configurations compatibles…"):
-                chercher()
+recherche = st.session_state.etape == "recherche"
+
+col_logo, col_bouton = st.columns([3, 1], vertical_alignment="center")
+col_logo.image(LOGO, width=340)
+if col_bouton.button("🔄 Nouvelle conversation", use_container_width=True):
+    initialiser()
+    st.rerun()
+
+messages = st.session_state.messages
+dernier_lucky = max(i for i, m in enumerate(messages) if m["role"] == "assistant")
+for i, message in enumerate(messages):
+    anime = i == dernier_lucky and not recherche
+    afficher_message(i, message, st.session_state.humeur if anime else None)
+
+# Réponses rapides, sous la dernière bulle de Lucky
+etape = st.session_state.etape
+if etape in ("usage", "precisions"):
+    _, zone = st.columns([1.5, 8.5], gap="small")
+    with zone:
+        if etape == "usage":
+            for col, libelle in zip(st.columns(3), PROFILS):
+                col.button(libelle, on_click=repondre_par_bouton, args=(libelle,),
+                           use_container_width=True)
+        else:
+            st.button("Pas de précisions", on_click=repondre_par_bouton, args=("Non",))
+
+if recherche:
+    # Lucky réfléchit pendant que le programme cherche la meilleure config
+    with bulle_lucky("attente", "reflechit"):
+        with st.spinner("Je compare les configurations compatibles…"):
+            chercher()
     st.rerun()

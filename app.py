@@ -9,7 +9,6 @@ from regles import prix_total
 
 ASSETS = Path(__file__).parent / "assets"
 FAVICON = str(ASSETS / "lucky-favicon.svg")
-LOGO = str(ASSETS / "logo-horizontal.svg")
 LUCKY_ANIME = (ASSETS / "lucky-anime.svg").read_text(encoding="utf-8")
 
 BUDGET_MIN, BUDGET_MAX = 300, 5000
@@ -70,6 +69,29 @@ STYLE = """
 .stApp [data-testid="stTable"] th { font-family: Georgia, serif; }
 
 [data-testid="stMainBlockContainer"], [data-testid="stBottomBlockContainer"] { max-width: 980px; margin: 0 auto; }
+
+/* Barre latérale : panneau en jean avec coutures */
+[data-testid="stSidebar"] {
+  background-color: var(--jean-fonce);
+  background-image:
+    repeating-linear-gradient(-35deg, rgba(255,255,255,.07) 0 2px, transparent 2px 6px),
+    linear-gradient(180deg, #4A79B3, #22436C);
+  box-shadow: inset -6px 0 12px rgba(0,0,0,.25);
+}
+[data-testid="stSidebar"] > div:first-child { border-right: 2px dashed rgba(232,163,60,.75); margin-right: 8px; }
+
+/* Marque dans la barre latérale : icône + nom gravé */
+.marque { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 4px 0 18px; }
+.marque img { width: 112px; height: auto; filter: drop-shadow(0 8px 8px rgba(0,0,0,.35)); }
+.marque .nom {
+  font-family: Georgia, serif; font-weight: 700; font-size: 34px; line-height: 1.1; margin-top: 12px;
+  color: #FFF6E6; text-shadow: 0 -1px 0 rgba(0,0,0,.45), 0 2px 3px rgba(0,0,0,.3);
+}
+.marque .slogan {
+  font-family: Georgia, serif; font-size: 11px; letter-spacing: 3px; margin-top: 6px;
+  color: #F2C27A; text-transform: uppercase;
+}
+.marque .couture { width: 70%; border-top: 2px dashed rgba(232,163,60,.75); margin-top: 18px; }
 
 /* Avatar de Lucky à côté de ses messages */
 .avatar-lucky { display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -344,7 +366,8 @@ def repondre_par_bouton(texte):
     st.session_state.entree = texte
 
 
-st.set_page_config(page_title="LuckyWare", page_icon=FAVICON, layout="wide")
+st.set_page_config(page_title="LuckyWare", page_icon=FAVICON, layout="wide",
+                   initial_sidebar_state="expanded")
 st.markdown(STYLE, unsafe_allow_html=True)
 
 if "messages" not in st.session_state:
@@ -357,11 +380,18 @@ if entree:
     traiter(entree)
 recherche = st.session_state.etape == "recherche"
 
-col_logo, col_bouton = st.columns([3, 1], vertical_alignment="center")
-col_logo.image(LOGO, width=340)
-if col_bouton.button("🔄 Nouvelle conversation", use_container_width=True):
-    initialiser()
-    st.rerun()
+with st.sidebar:
+    st.markdown(
+        f'<div class="marque"><img src="{FAVICON_SRC}" alt="">'
+        '<div class="nom">LuckyWare</div><div class="slogan">Votre conseiller PC</div>'
+        '<div class="couture"></div></div>',
+        unsafe_allow_html=True,
+    )
+    if st.button("🔄 Nouvelle conversation", use_container_width=True):
+        initialiser()
+        st.rerun()
+    st.caption("Lucky vérifie la compatibilité de chaque pièce (socket, RAM, alimentation, "
+               "boîtier, refroidissement) et reste dans ton budget.")
 
 messages = st.session_state.messages
 dernier_lucky = max(i for i, m in enumerate(messages) if m["role"] == "assistant")

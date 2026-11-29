@@ -178,3 +178,13 @@ def test_config_incomplete():
     del ids["gpu"]
     erreurs = valider_config(config_complete(ids))
     assert len(erreurs) == 1
+
+
+def test_budget_respecte():
+    config = config_complete(CONFIG_VALIDE_IDS)
+    assert valider_config(config, budget=1500) == []
+
+
+def test_budget_depasse():
+    config = config_complete(CONFIG_VALIDE_IDS)
+    assert len(valider_config(config, budget=1000)) == 1

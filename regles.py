@@ -106,7 +106,7 @@ CATEGORIES_OBLIGATOIRES = [
 ]
 
 
-def valider_config(config):
+def valider_config(config, budget=None):
     manquantes = [c for c in CATEGORIES_OBLIGATOIRES if c not in config]
     if manquantes:
         return [f"Composants manquants : {', '.join(manquantes)}."]
@@ -116,8 +116,18 @@ def valider_config(config):
     erreurs += verifier_alimentation(config)
     erreurs += verifier_boitier(config)
     erreurs += verifier_refroidissement(config)
+    if budget is not None:
+        erreurs += verifier_budget(config, budget)
     return erreurs
 
 
 def prix_total(config):
     return sum(composant["prix_eur"] for composant in config.values())
+
+
+
+def verifier_budget(config, budget):
+    total = prix_total(config)
+    if total > budget:
+        return [f"Budget dépassé : total de {total} € pour un budget de {budget} €."]
+    return []

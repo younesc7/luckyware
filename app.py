@@ -1,6 +1,6 @@
 import streamlit as st
 
-from ia import proposer
+from ia import proposer, points_attention
 from regles import prix_total
 
 PROFILS = {
@@ -57,3 +57,8 @@ if envoye:
         st.metric("Prix total", f"{prix_total(config)} €")
         st.subheader("Pourquoi cette config ?")
         st.write(explication)
+        points = points_attention(config)
+        if points:
+            st.subheader("À savoir")
+            for point in points:
+                st.warning(point)

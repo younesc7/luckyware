@@ -80,15 +80,29 @@ def meilleures_configs(catalogue, budget, profil, nombre=5):
     configs = generer_configs(catalogue, budget)
     configs.sort(key=lambda c: score(c, profil, budget), reverse=True)
     choisies = []
-    deja_vus = set()
+    plateformes_vues = set()
+    paires_vues = set()
+
     for config in configs:
-        cle = (config["cpu"]["id"], config["gpu"]["id"])
-        if cle in deja_vus:
+        carte = config["carte_mere"]
+        plateforme = (carte["socket"], carte["type_ram"])
+        paire = (config["cpu"]["id"], config["gpu"]["id"])
+        if plateforme in plateformes_vues or paire in paires_vues:
             continue
-        deja_vus.add(cle)
+        plateformes_vues.add(plateforme)
+        paires_vues.add(paire)
         choisies.append(config)
         if len(choisies) == nombre:
+            return choisies
+
+    for config in configs:
+        if len(choisies) >= nombre:
             break
+        paire = (config["cpu"]["id"], config["gpu"]["id"])
+        if paire in paires_vues:
+            continue
+        paires_vues.add(paire)
+        choisies.append(config)
     return choisies
 
 

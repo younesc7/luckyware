@@ -26,7 +26,7 @@ def decrire_config(numero, config):
     return "\n".join(lignes)
 
 
-def choisir_et_expliquer(budget, profil, precisions, candidates):
+def choisir(budget, profil, precisions, candidates):
     options = "\n\n".join(
         decrire_config(i, c) for i, c in enumerate(candidates, start=1)
     )
@@ -34,41 +34,86 @@ def choisir_et_expliquer(budget, profil, precisions, candidates):
         "Tu es un conseiller expert en PC.\n"
         f"Un utilisateur a un budget de {budget} euros pour un usage de type "
         f"'{profil}'. Ses précisions : {precisions or 'aucune'}.\n\n"
-        "Voici des configurations déjà vérifiées (compatibles et dans le budget) :\n\n"
+        "Voici des configurations déjà vérifiées :\n\n"
         f"{options}\n\n"
-        "Choisis celle qui lui convient le mieux. Dans 'choix', donne son "
-        "numéro. Dans 'explication', explique-lui en français, en 4 à 6 "
-        "phrases, pourquoi cette configuration lui convient. Appuie-toi "
-        "uniquement sur les composants et caractéristiques listés, sans rien "
-        "inventer, et ne mentionne pas les numéros de configuration."
+        "Réponds uniquement par le numéro de la configuration la plus adaptée."
     )
     schema = {
         "type": "object",
-        "properties": {
-            "choix": {"type": "integer"},
-            "explication": {"type": "string"},
-        },
-        "required": ["choix", "explication"],
+        "properties": {"choix": {"type": "integer"}},
+        "required": ["choix"],
     }
     reponse = ollama.chat(
         model=MODELE,
         messages=[{"role": "user", "content": prompt}],
         format=schema,
         think=False,
-        options={"num_ctx": 8192},
+        options={"num_ctx": 8192, "temperature": 0.3},
     )
-    resultat = json.loads(reponse["message"]["content"])
-    numero = resultat["choix"]
+    numero = json.loads(reponse["message"]["content"])["choix"]
     if not 1 <= numero <= len(candidates):
         numero = 1
-    return candidates[numero - 1], resultat["explication"]
+    return candidates[numero - 1]
+
+PLATEFORMES_FIN_DE_VIE = ("AM4", "LGA1700")
+
+
+def points_attention(config):
+    points = []
+    ram = config["ram"]
+    carte = config["carte_mere"]
+    if ram["capacite_go"] < 32:
+        points.append(
+            f"Seulement {ram['capacite_go']} Go de RAM : suffisant aujourd'hui, "
+            "mais juste à moyen terme."
+        )
+    if carte["socket"] in PLATEFORMES_FIN_DE_VIE:
+        points.append(
+            f"Plateforme {carte['socket']} en fin de vie : peu de possibilités "
+            "de mise à niveau du processeur."
+        )
+    if carte["type_ram"] == "DDR4":
+        points.append("Mémoire DDR4 : plus ancienne que la DDR5, donc peu évolutive.")
+    return points
+
+
+def expliquer(budget, profil, precisions, config):
+    lignes = "\n".join(
+        f"- {cat} : {decrire_composant(c)}" for cat, c in config.items()
+    )
+    prompt = (
+        f"Un utilisateur a un budget de {budget} euros pour un usage de type "
+        f"'{profil}'. Ses précisions : {precisions or 'aucune'}.\n"
+        f"Voici la configuration retenue (total {prix_total(config)} €) :\n"
+        f"{lignes}\n\n"
+        "Rédige pour lui, en français, une explication claire et utile. "
+        "Règles strictes :\n"
+        "1) n'énumère pas toute la liste : explique en 2 ou 3 phrases pourquoi "
+        "le processeur et la carte graphique conviennent à son usage, en "
+        "t'appuyant sur les caractéristiques listées entre crochets ;\n"
+        "2) cite les composants avec leur nom exact et n'invente ni "
+        "caractéristique ni problème ;\n"
+        "3) n'écris jamais 'perf_score' ni aucun nom de champ interne : dis "
+        "simplement 'très bonnes performances' ou 'performances solides' ;\n"
+        "4) ne parle d'aucune autre configuration, et ne mentionne ni défaut "
+        "ni limite : ils sont affichés séparément par le programme ;\n"
+        "5) 80 mots maximum."
+    )
+    reponse = ollama.chat(
+        model=MODELE,
+        messages=[{"role": "user", "content": prompt}],
+        think=False,
+        options={"num_ctx": 4096, "temperature": 0.3},
+    )
+    return reponse["message"]["content"]
 
 
 def proposer(budget, profil, precisions=""):
     candidates = meilleures_configs(CATALOGUE, budget, profil, nombre=4)
     if not candidates:
         return None, "Aucune configuration possible avec ce budget."
-    return choisir_et_expliquer(budget, profil, precisions, candidates)
+    config = choisir(budget, profil, precisions, candidates)
+    return config, expliquer(budget, profil, precisions, config)
 
 
 if __name__ == "__main__":

@@ -27,3 +27,10 @@ def test_bureautique_moins_chere_que_gaming():
     gaming = meilleures_configs(CATALOGUE, 1200, "gaming", nombre=1)[0]
     bureau = meilleures_configs(CATALOGUE, 1200, "bureautique", nombre=1)[0]
     assert prix_total(bureau) < prix_total(gaming)
+
+def test_les_candidates_couvrent_plusieurs_plateformes():
+    resultats = meilleures_configs(CATALOGUE, 1500, "gaming", nombre=4)
+    plateformes = {
+        (c["carte_mere"]["socket"], c["carte_mere"]["type_ram"]) for c in resultats
+    }
+    assert len(plateformes) >= 3

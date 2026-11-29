@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import streamlit as st
 
 from ia import proposer, points_attention
@@ -22,14 +20,8 @@ LIBELLES = {
     "refroidissement": "Refroidissement",
 }
 
-ASSETS = Path(__file__).parent / "assets"
-MASCOTTE = str(ASSETS / "lucky.svg")
-
-st.set_page_config(page_title="LuckyWare", page_icon=MASCOTTE)
-
-col_mascotte, col_titre = st.columns([1, 5], vertical_alignment="center")
-col_mascotte.image(MASCOTTE, width=96)
-col_titre.title("LuckyWare")
+st.set_page_config(page_title="LuckyWare", page_icon="🍀")
+st.title("LuckyWare 🍀")
 st.write(
     "Dis-moi ton budget et ton usage : je te propose une configuration PC "
     "compatible, avec le prix total et les explications."

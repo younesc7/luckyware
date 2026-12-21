@@ -162,6 +162,22 @@ def resumer_config(config, budget):
     return points
 
 
+def en_bref(config, budget):
+    """« En bref » : seulement ce que le tableau ne montre pas, sans nom de modèle."""
+    cpu, gpu = config["cpu"], config["gpu"]
+    points = [("Processeur", f"{cpu['coeurs']} cœurs / {cpu['threads']} threads")]
+    if est_gpu_integree(gpu):
+        points.append(("Carte graphique", "intégrée au processeur"))
+    else:
+        points.append(("Carte graphique", f"{gpu['vram_go']} Go de mémoire vidéo"))
+    conso, marge = marge_alimentation(config)
+    points.append(("Alimentation", f"{config['alimentation']['puissance_w']} W pour environ "
+                                   f"{conso} W estimés ({marge})"))
+    reste = budget - prix_total(config)
+    points.append(("Budget", f"il te reste {reste} €" if reste > 0 else "utilisé en entier"))
+    return points
+
+
 # ---------------------------------------------------------------------------
 # Raisons du choix : calculées par le code, à partir des données uniquement
 # ---------------------------------------------------------------------------

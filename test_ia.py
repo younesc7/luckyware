@@ -417,3 +417,28 @@ def test_noms_et_nombres_cites():
     assert noms_cites("Ta RTX 5060 Ti et ton Core i5-12400") >= {"rtx", "core i5", "core i5-12400"}
     assert noms_cites("Une config équilibrée pour jouer.") == set()
     assert nombres_cites("Il te reste 1 200 € et 32 Go.") == {"1200", "32"}
+
+
+# --- « En bref » : ce que le tableau ne montre pas ---
+from ia import en_bref
+
+
+def test_en_bref_quatre_points():
+    points = dict(en_bref(GAMING, 1000))
+    assert list(points) == ["Processeur", "Carte graphique", "Alimentation", "Budget"]
+    assert points["Processeur"] == "6 cœurs / 12 threads"
+    assert points["Carte graphique"] == "16 Go de mémoire vidéo"
+    assert points["Budget"] == f"il te reste {RESTE} €"
+
+
+def test_en_bref_sans_nom_de_modele():
+    for config in (GAMING, BUREAU):
+        texte = " ".join(t for _, t in en_bref(config, 1000))
+        assert noms_cites(texte) == set()
+
+
+def test_en_bref_puce_integree_alimentation_et_budget_entier():
+    points = dict(en_bref(BUREAU, prix_total(BUREAU)))
+    assert points["Carte graphique"] == "intégrée au processeur"
+    assert points["Alimentation"] == "550 W pour environ 160 W estimés (marge confortable)"
+    assert points["Budget"] == "utilisé en entier"

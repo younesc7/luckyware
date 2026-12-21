@@ -203,3 +203,9 @@ def test_garde_les_cartes_quand_il_y_en_a_une():
 def test_phrase_par_defaut_si_tout_parle_de_carte():
     texte = "Une Radeon intégrée très puissante ! Comme une GTX 1650."
     assert retirer_cartes_inventees(texte, _config("cpu14", None)) == EXPLICATION_SANS_CARTE
+
+
+def test_retire_aussi_les_equivalents_de_sans_compromis():
+    texte = ("Le Ryzen 5 8500G suffit pour tes mails. Tu obtiens le meilleur compromis "
+             "possible sans aucun défaut caché. Aucun problème pour tes vidéos.")
+    assert retirer_sans_compromis(texte, POINTS) == "Le Ryzen 5 8500G suffit pour tes mails."

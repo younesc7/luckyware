@@ -119,7 +119,9 @@ def points_attention(config, profil=None):
 
 # Formules interdites quand des points « À savoir » sont affichés
 SANS_COMPROMIS = re.compile(
-    r"sans (aucun )?compromis|aucun compromis|z[ée]ro compromis|sans (aucune )?concession",
+    r"sans (aucun )?compromis|aucun compromis|z[ée]ro compromis|sans (aucune )?concession"
+    r"|sans (aucun )?d[ée]faut|aucun d[ée]faut|sans (aucun )?probl[èe]me|aucun probl[èe]me"
+    r"|sans faille|sans (aucune )?limite|aucune limite",
     re.IGNORECASE,
 )
 EXPLICATION_PAR_DEFAUT = (
@@ -196,7 +198,8 @@ def expliquer(budget, profil, precisions, config):
     if points:
         prompt += (
             "\n6) cette configuration a des limites (affichées à part) : n'écris "
-            "jamais « sans compromis », « aucun compromis » ni rien d'équivalent ; "
+            "jamais « sans compromis », « aucun compromis », « sans défaut », « aucun "
+            "problème » ni rien d'équivalent ; "
             "présente-la plutôt comme le meilleur compromis pour ce budget."
         )
     if sans_carte:

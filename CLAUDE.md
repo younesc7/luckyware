@@ -3,12 +3,15 @@
 SaaS d'aide à l'achat de composants PC. Prototype local : Python + Streamlit + Ollama.
 
 ## Règles
-- Réponds en français. L'utilisateur est débutant : explique ce que tu changes.
-- Ne modifie JAMAIS regles.py, generateur.py, ia.py, catalogue.py, data/ ni les tests.
-- Tu peux modifier app.py (interface) et créer un dossier assets/.
-- Lance `pytest` après chaque modification : tous les tests doivent passer.
+- Réponds en français. L'utilisateur est débutant : explique ce que tu changes et pourquoi.
+- Avant de coder, présente ton plan en français simple et attends l'accord de l'utilisateur.
+- Tu peux modifier app.py (interface), créer un dossier assets/, et créer ou modifier .streamlit/config.toml (thème de l'interface).
+- Tu peux modifier regles.py, generateur.py, ia.py, catalogue.py et data/, mais uniquement pour la tâche demandée.
+- Principe du moteur : le code calcule les faits (compatibilité, budget, prix) ; l'IA (Ollama) ne fait que choisir parmi des configs déjà valides, interpréter du texte et rédiger l'explication.
+- Tests : ne supprime ni ne modifie jamais un test existant. Ajoute des tests pour chaque nouvelle fonction.
+- Lance `pytest` après chaque changement : tous les tests doivent passer.
 - Petites étapes testables. Commit après chaque étape qui marche.
-- Tu peux aussi créer et modifier .streamlit/config.toml (thème de l'interface).
+- Reste sur la branche active et ne fusionne rien : l'utilisateur s'en occupe.
 
 ## Branding
 - Nom : LuckyWare. Slogan : « Votre conseiller PC ».

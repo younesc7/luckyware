@@ -171,3 +171,36 @@ def appliquer_offres(catalogue, offres):
             liste.append(composant)
         nouveau[categorie] = liste
     return nouveau
+
+
+LIMITE_JOURS = 30  # au-delà, un prix relevé à la main peut avoir changé
+
+
+def age_offre(date_releve, aujourd_hui=None):
+    """Nombre de jours depuis le relevé du prix."""
+    return ((aujourd_hui or date.today()) - date_releve).days
+
+
+def prix_anciens(config, aujourd_hui=None, limite=LIMITE_JOURS):
+    """Composants dont le prix a été relevé il y a plus de 30 jours : [(catégorie, jours)]."""
+    anciens = []
+    for categorie, composant in config.items():
+        offre = composant.get("offre")
+        if offre and age_offre(offre["date_releve"], aujourd_hui) > limite:
+            anciens.append((categorie, age_offre(offre["date_releve"], aujourd_hui)))
+    return anciens
+
+
+def mention_prix(config):
+    """Phrase sous le total : d'où viennent les prix et quand ils ont été relevés."""
+    dates = sorted({c["offre"]["date_releve"] for c in config.values() if c.get("offre")})
+    if not dates:
+        return "Prix du catalogue, indicatifs."
+    if len(dates) == 1:
+        texte = f"Prix relevés à la main le {dates[0]:%d/%m/%Y}, indicatifs"
+    else:
+        texte = (f"Prix relevés à la main entre le {dates[0]:%d/%m/%Y} et le "
+                 f"{dates[-1]:%d/%m/%Y}, indicatifs")
+    if any(not c.get("offre") for c in config.values()):
+        texte += " (prix du catalogue pour les pièces sans offre)"
+    return texte + "."

@@ -1,7 +1,8 @@
 """Tests des offres des boutiques (data/offres.csv), sans réseau ni Ollama."""
 from datetime import date
 
-from catalogue import (appliquer_offres, charger_catalogue, charger_offres, est_un_exemple, lire_date,
+from catalogue import (age_offre, appliquer_offres, charger_catalogue, charger_offres,
+                       mention_prix, prix_anciens, est_un_exemple, lire_date,
                        lire_lignes_offres, lire_prix, verifier_offres)
 
 CATALOGUE = charger_catalogue()
@@ -144,3 +145,49 @@ def test_le_moteur_utilise_le_prix_des_offres():
 def test_ia_utilise_le_catalogue_avec_offres():
     import ia
     assert ia.CATALOGUE == appliquer_offres(CATALOGUE, charger_offres(CATALOGUE))
+
+
+# --- Ancienneté des prix et mention sous le total ---
+
+def config_avec(offres_par_categorie):
+    """Config de test : un composant par catégorie, avec les offres données."""
+    ids = {"cpu": "cpu14", "carte_mere": "cm14", "ram": "ram01", "gpu": "gpu07",
+           "alimentation": "psu01", "boitier": "box06", "stockage": "sto01",
+           "refroidissement": "ref01"}
+    offres = {ids[cat]: [o] for cat, o in offres_par_categorie.items()}
+    catalogue = appliquer_offres(CATALOGUE, offres)
+    return {cat: composant(catalogue, cat, i) for cat, i in ids.items()}
+
+
+def test_age_offre():
+    assert age_offre(date(2026, 12, 1), AUJOURD_HUI) == 20
+    assert age_offre(AUJOURD_HUI, AUJOURD_HUI) == 0
+
+
+def test_prix_ancien_au_dela_de_30_jours():
+    config = config_avec({
+        "gpu": offre(250, jour=date(2026, 11, 21)),   # 30 jours : pas encore ancien
+        "cpu": offre(95, jour=date(2026, 11, 20)),    # 31 jours : ancien
+        "ram": offre(40, jour=date(2026, 11, 22)),    # 29 jours
+    })
+    assert prix_anciens(config, AUJOURD_HUI) == [("cpu", 31)]
+
+
+def test_mention_sans_offre():
+    assert mention_prix(config_avec({})) == "Prix du catalogue, indicatifs."
+
+
+def test_mention_une_seule_date():
+    jour = date(2026, 12, 15)
+    config = config_avec({cat: offre(50, jour=jour) for cat in
+                          ("cpu", "carte_mere", "ram", "gpu", "alimentation", "boitier",
+                           "stockage", "refroidissement")})
+    assert mention_prix(config) == "Prix relevés à la main le 15/12/2026, indicatifs."
+
+
+def test_mention_plusieurs_dates_et_pieces_sans_offre():
+    config = config_avec({"gpu": offre(250, jour=date(2026, 12, 15)),
+                          "cpu": offre(95, jour=date(2026, 12, 2))})
+    assert mention_prix(config) == ("Prix relevés à la main entre le 02/12/2026 et le "
+                                    "15/12/2026, indicatifs (prix du catalogue pour les "
+                                    "pièces sans offre).")

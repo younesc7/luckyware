@@ -270,3 +270,73 @@ def test_taille_stockage():
     assert taille_stockage(1000) == "1 To"
     assert taille_stockage(2000) == "2 To"
     assert taille_stockage(500) == "500 Go"
+
+
+# --- Phrase d'accroche : garde-fou strict (sans Ollama) ---
+import pytest
+from ia import (verifier_accroche, accroche_par_defaut, ACCROCHES_PAR_DEFAUT,
+                ACCROCHE_SANS_CARTE, MAX_MOTS_ACCROCHE)
+
+GAMING = _config("cpu15", "gpu03")
+BUREAU = _config("cpu14", None)
+BONNE = "Une config bien équilibrée pour jouer sereinement, qui garde de la marge pour la suite."
+
+
+def test_accroche_correcte_gardee():
+    assert verifier_accroche(BONNE, GAMING, "gaming", []) == BONNE
+
+
+def test_seule_la_premiere_phrase_compte():
+    texte = BONNE + " La RTX 5060 Ti est géniale."
+    assert verifier_accroche(texte, GAMING, "gaming", []) == BONNE
+
+
+def test_guillemets_autour_retires():
+    assert verifier_accroche(f"« {BONNE} »", GAMING, "gaming", []) == BONNE
+
+
+@pytest.mark.parametrize("phrase", [
+    "Avec ce Core i5-12400, tu as une base solide pour jouer.",      # composant
+    "Une config Intel bien équilibrée pour jouer sereinement.",       # marque
+    "Une config Corsair bien pensée pour jouer.",                     # marque absente des familles
+    "Une config parfaite pour jouer en 1440p sans te ruiner.",        # chiffre
+    "Une config pour jouer à tous les jeux en ultra.",                # promesse
+    "Une config fluide pour tes parties en ligne.",                   # promesse
+    "Une config qui affiche beaucoup d'images par seconde.",          # promesse
+    "Une config pour jouer en 4K tranquillement.",                    # promesse (et chiffre)
+    "Une config avec beaucoup de mémoire NVMe rapide pour jouer.",    # famille de composant
+])
+def test_accroche_refusee_remplacee_par_defaut(phrase):
+    assert verifier_accroche(phrase, GAMING, "gaming", []) == ACCROCHES_PAR_DEFAUT["gaming"]
+
+
+def test_accroche_trop_longue_refusee():
+    longue = " ".join(["mot"] * (MAX_MOTS_ACCROCHE + 1)) + "."
+    assert verifier_accroche(longue, GAMING, "gaming", []) == ACCROCHES_PAR_DEFAUT["gaming"]
+    juste = " ".join(["mot"] * MAX_MOTS_ACCROCHE) + "."
+    assert verifier_accroche(juste, GAMING, "gaming", []) == juste
+
+
+def test_accroche_vide_refusee():
+    assert verifier_accroche("", GAMING, "creation", []) == ACCROCHES_PAR_DEFAUT["creation"]
+    assert verifier_accroche(None, GAMING, "creation", []) == ACCROCHES_PAR_DEFAUT["creation"]
+
+
+def test_anciens_garde_fous_valables_pour_l_accroche():
+    phrase = "Une config sans compromis pour jouer sereinement."
+    assert verifier_accroche(phrase, GAMING, "gaming", POINTS) == ACCROCHES_PAR_DEFAUT["gaming"]
+    assert verifier_accroche(phrase, GAMING, "gaming", []) == phrase  # pas de point À savoir
+    phrase = "Une config économique, avec une Radeon discrète pour tes vidéos."
+    assert verifier_accroche(phrase, BUREAU, "bureautique", []) == ACCROCHE_SANS_CARTE
+
+
+def test_accroche_par_defaut_selon_l_usage_et_la_carte():
+    assert accroche_par_defaut("bureautique", BUREAU) == ACCROCHE_SANS_CARTE
+    for profil in ("gaming", "creation", "bureautique", "polyvalent"):
+        assert accroche_par_defaut(profil, GAMING) == ACCROCHES_PAR_DEFAUT[profil]
+    assert not any(ch.isdigit() for ch in " ".join(ACCROCHES_PAR_DEFAUT.values()))
+
+
+def test_accroche_qui_vouvoie_refusee():
+    phrase = "Une config équilibrée pour vos parties, dans votre budget."
+    assert verifier_accroche(phrase, GAMING, "gaming", []) == ACCROCHES_PAR_DEFAUT["gaming"]

@@ -128,3 +128,19 @@ def test_budget_trop_bas_pour_le_gaming_donne_le_minimum_gaming(appli):
     ecrire(appli, f"et avec {ia.BUDGET_MINIMUM_SANS_CARTE - 1} € ?")
     assert f"au moins {ia.BUDGET_MINIMUM} €" in textes_de_lucky(appli)[-1]
     assert boutons_essayer(appli) == [f"Essayer avec {ia.BUDGET_MINIMUM} €"]
+
+
+# --- Usage polyvalent ---
+
+def test_bouton_polyvalent(appli):
+    ecrire(appli, "1200 €")
+    assert "Polyvalent" in [b.label for b in appli.button]
+    next(b for b in appli.button if b.label == "Polyvalent").click().run()
+    assert appli.session_state["profil"] == "polyvalent"
+
+
+@pytest.mark.parametrize("texte", ["un peu de jeu et de montage", "polyvalent", "un peu de tout"])
+def test_phrases_comprises_comme_polyvalent(appli, texte):
+    ecrire(appli, "1200 €")
+    ecrire(appli, texte)
+    assert appli.session_state["profil"] == "polyvalent"

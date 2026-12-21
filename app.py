@@ -22,6 +22,7 @@ PROFILS = {
     "Gaming": "gaming",
     "Création / montage": "creation",
     "Bureautique": "bureautique",
+    "Polyvalent": "polyvalent",
 }
 
 # Mots-clés pour deviner l'usage à partir d'une phrase libre
@@ -32,9 +33,11 @@ MOTS_USAGE = {
                  "photo", "photoshop", "premiere", "davinci", "streaming", "stream", "rendu", "musique"],
     "bureautique": ["bureautique", "bureau", "office", "word", "excel", "internet", "mails", "mail",
                     "études", "etudes", "cours", "navigation", "basique", "simple"],
+    "polyvalent": ["polyvalent", "polyvalente", "mixte", "un peu de tout", "tout faire"],
 }
 
-NOMS_PROFILS = {"gaming": "gaming", "creation": "création / montage", "bureautique": "bureautique"}
+NOMS_PROFILS = {"gaming": "gaming", "creation": "création / montage", "bureautique": "bureautique",
+                "polyvalent": "polyvalent"}
 
 REPONSES_NON = {"non", "non merci", "rien", "aucune", "aucun", "pas de précisions", "c'est tout",
                 "ça ira", "ca ira", "non c'est bon", "nope", "nan"}
@@ -183,6 +186,8 @@ def trouver_profil(texte):
         if t.strip() == libelle.lower():
             return profil
     scores = {p: sum(1 for m in liste if m in mots or (" " in m and m in t)) for p, liste in MOTS_USAGE.items()}
+    if scores["gaming"] and scores["creation"]:
+        return "polyvalent"  # « un peu de jeu et de montage »
     meilleur = max(scores, key=scores.get)
     return meilleur if scores[meilleur] else None
 
@@ -231,8 +236,8 @@ def question_suivante():
         dire(f"Quel est ton **budget** ? (entre {euros(BUDGET_MIN)} et {euros(BUDGET_MAX)})")
     elif s.profil is None:
         s.etape = "usage"
-        dire("Super ! Et tu vas surtout l'utiliser pour quoi ? **Gaming**, **création / montage** "
-             "ou **bureautique** ?")
+        dire("Super ! Et tu vas surtout l'utiliser pour quoi ? **Gaming**, **création / montage**, "
+             "**bureautique** ou **polyvalent** (un peu de tout) ?")
     elif s.precisions is None:
         s.etape = "precisions"
         dire("Noté ! Tu as des **précisions** ? Par exemple ta résolution d'écran, un PC "
@@ -284,8 +289,8 @@ def traiter(texte):
              "exemple « 1200 € ».", "oups")
         return
     elif s.etape == "usage" and profil is None and budget is None:
-        dire("Je n'ai pas bien compris l'usage… Choisis **Gaming**, **Création / montage** ou "
-             "**Bureautique** (tu peux cliquer sur les boutons).", "oups")
+        dire("Je n'ai pas bien compris l'usage… Choisis **Gaming**, **Création / montage**, "
+             "**Bureautique** ou **Polyvalent** (tu peux cliquer sur les boutons).", "oups")
         return
     elif s.etape == "fini" and not nouvelle_demande:
         dire("Si tu veux une autre config, donne-moi un **nouveau budget** ou un **autre usage** "
@@ -507,7 +512,7 @@ if etape in ("usage", "precisions"):
     _, zone = st.columns([1.5, 8.5], gap="small")
     with zone:
         if etape == "usage":
-            for col, libelle in zip(st.columns(3), PROFILS):
+            for col, libelle in zip(st.columns(len(PROFILS)), PROFILS):
                 col.button(libelle, on_click=repondre_par_bouton, args=(libelle,),
                            use_container_width=True)
         else:

@@ -181,3 +181,22 @@ def test_minimum_sans_carte_graphique_plus_bas():
     assert sans_carte < MINIMUM
     configs = generer_configs(CATALOGUE, sans_carte, gpu_integree=True)
     assert any(prix_total(c) == sans_carte and valider_config(c) == [] for c in configs)
+
+
+# --- Usage polyvalent ---
+
+def test_profil_polyvalent_genere_des_configs_valides_avec_carte_graphique():
+    for budget in (MINIMUM, 1200, 2500):
+        resultats = meilleures_configs(CATALOGUE, budget, "polyvalent", nombre=3)
+        assert len(resultats) > 0
+        for config in resultats:
+            assert valider_config(config, budget) == []
+            assert not est_gpu_integree(config["gpu"])
+
+
+def test_polyvalent_entre_gaming_et_creation():
+    from generateur import PROFILS
+    p, g, c = PROFILS["polyvalent"], PROFILS["gaming"], PROFILS["creation"]
+    assert min(g["cpu"], c["cpu"]) <= p["cpu"] <= max(g["cpu"], c["cpu"])
+    assert min(g["gpu"], c["gpu"]) <= p["gpu"] <= max(g["gpu"], c["gpu"])
+    assert min(g["ram"], c["ram"]) <= p["ram"] <= max(g["ram"], c["ram"])

@@ -12,6 +12,10 @@ PROFILS = {
         "gaming": {"cpu": 0.35, "gpu": 0.65, "ram": 0.10, "prix": 0.05},
     "creation": {"cpu": 0.50, "gpu": 0.30, "ram": 0.20, "prix": 0.05},
     "bureautique": {"cpu": 0.30, "gpu": 0.05, "ram": 0.10, "prix": 0.55},
+    # Un peu de jeu, un peu de montage, de la bureautique : à peu près la moyenne
+    # de gaming et création, avec un peu plus de poids sur le prix (la partie
+    # bureautique n'a pas besoin de puissance).
+    "polyvalent": {"cpu": 0.40, "gpu": 0.45, "ram": 0.15, "prix": 0.10},
 }
 
 

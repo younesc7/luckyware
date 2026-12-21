@@ -24,6 +24,13 @@ USAGES = {
     "bureautique": "de la bureautique",
     "polyvalent": "un usage polyvalent",
 }
+# Pour les consignes de l'IA : ce que veut dire chaque usage
+DESCRIPTIONS_USAGE = {
+    "gaming": "gaming (jeux vidéo)",
+    "creation": "création (montage vidéo, photo, 3D)",
+    "bureautique": "bureautique (internet, mails, documents, vidéos)",
+    "polyvalent": "polyvalent (un peu de jeu, un peu de montage et de la bureautique)",
+}
 
 
 def decrire_composant(c):
@@ -49,7 +56,8 @@ def choisir(budget, profil, precisions, candidates):
     prompt = (
         "Tu es un conseiller expert en PC.\n"
         f"Un utilisateur a un budget de {budget} euros pour un usage de type "
-        f"'{profil}'. Ses précisions : {precisions or 'aucune'}.\n\n"
+        f"'{DESCRIPTIONS_USAGE.get(profil, profil)}'. "
+        f"Ses précisions : {precisions or 'aucune'}.\n\n"
         "Voici des configurations déjà vérifiées :\n\n"
         f"{options}\n\n"
         "Réponds uniquement par le numéro de la configuration la plus adaptée."
@@ -126,7 +134,8 @@ def expliquer(budget, profil, precisions, config):
     )
     prompt = (
         f"Un utilisateur a un budget de {budget} euros pour un usage de type "
-        f"'{profil}'. Ses précisions : {precisions or 'aucune'}.\n"
+        f"'{DESCRIPTIONS_USAGE.get(profil, profil)}'. "
+        f"Ses précisions : {precisions or 'aucune'}.\n"
         f"Voici la configuration retenue (total {prix_total(config)} €) :\n"
         f"{lignes}\n\n"
         "Rédige, en français, une explication claire et utile, en t'adressant "

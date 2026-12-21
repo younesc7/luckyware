@@ -244,3 +244,48 @@ def test_puce_integree_compte_0_euro():
 def test_est_gpu_integree():
     assert est_gpu_integree(GPU_INTEGREE)
     assert not est_gpu_integree(comp("gpu", "gpu01"))
+
+
+# --- Processeurs K / KF : chipset B ou Z obligatoire ---
+from regles import verifier_chipset, est_processeur_k
+
+
+def cpu_et_carte(cpu, carte_mere):
+    return {"cpu": comp("cpu", cpu), "carte_mere": comp("carte_mere", carte_mere)}
+
+
+def test_processeur_k_sur_h610_refuse():
+    erreurs = verifier_chipset(cpu_et_carte("cpu09", "cm14"))  # i5-14600K sur H610
+    assert len(erreurs) == 1
+    assert "chipset B ou Z" in erreurs[0]
+
+
+def test_processeur_kf_sur_h610_refuse():
+    config = cpu_et_carte("cpu09", "cm14")
+    config["cpu"] = dict(config["cpu"], modele="Core i5-14600KF")
+    assert len(verifier_chipset(config)) == 1
+
+
+def test_processeur_k_sur_b760_et_z790_accepte():
+    assert verifier_chipset(cpu_et_carte("cpu09", "cm09")) == []  # B760
+    assert verifier_chipset(cpu_et_carte("cpu10", "cm11")) == []  # Z790
+    assert verifier_chipset(cpu_et_carte("cpu11", "cm12")) == []  # Z890
+
+
+def test_processeur_non_k_sur_h610_accepte():
+    assert verifier_chipset(cpu_et_carte("cpu14", "cm14")) == []  # i3-12100
+    assert verifier_chipset(cpu_et_carte("cpu08", "cm14")) == []  # i5-12400F
+
+
+def test_est_processeur_k():
+    assert est_processeur_k(comp("cpu", "cpu09"))       # Core i5-14600K
+    assert est_processeur_k(comp("cpu", "cpu11"))       # Core Ultra 5 245K
+    assert not est_processeur_k(comp("cpu", "cpu08"))   # Core i5-12400F
+    assert not est_processeur_k(comp("cpu", "cpu06"))   # Ryzen 7 7800X3D
+
+
+def test_config_complete_k_sur_h610_invalide():
+    ids = dict(CONFIG_VALIDE_IDS, cpu="cpu09", carte_mere="cm14", ram="ram02", boitier="box06")
+    erreurs = valider_config(config_complete(ids))
+    assert len(erreurs) == 1
+    assert "chipset B ou Z" in erreurs[0]

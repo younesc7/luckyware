@@ -200,3 +200,12 @@ def test_polyvalent_entre_gaming_et_creation():
     assert min(g["cpu"], c["cpu"]) <= p["cpu"] <= max(g["cpu"], c["cpu"])
     assert min(g["gpu"], c["gpu"]) <= p["gpu"] <= max(g["gpu"], c["gpu"])
     assert min(g["ram"], c["ram"]) <= p["ram"] <= max(g["ram"], c["ram"])
+
+
+# --- Processeurs K / KF ---
+
+def test_aucune_config_avec_processeur_k_sur_chipset_h():
+    from regles import est_processeur_k
+    for config in generer_configs(CATALOGUE, 2500):
+        if est_processeur_k(config["cpu"]):
+            assert config["carte_mere"]["chipset"][0] in "BZ"

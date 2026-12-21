@@ -11,6 +11,24 @@ def verifier_socket(config):
     return erreurs
 
 
+def est_processeur_k(cpu):
+    """Processeur « débloqué » : son modèle finit par K ou KF (ex. Core i5-14600K)."""
+    return cpu["modele"].strip().upper().endswith(("K", "KF"))
+
+
+def verifier_chipset(config):
+    """Un processeur K ou KF exige une carte mère à chipset B ou Z (pas H610)."""
+    erreurs = []
+    cpu = config["cpu"]
+    carte = config["carte_mere"]
+    if est_processeur_k(cpu) and not carte["chipset"].upper().startswith(("B", "Z")):
+        erreurs.append(
+            f"Le processeur {cpu['modele']} (débloqué, « K ») demande une carte mère à "
+            f"chipset B ou Z, mais {carte['modele']} est en {carte['chipset']}."
+        )
+    return erreurs
+
+
 def verifier_ram(config):
     erreurs = []
     cpu = config["cpu"]
@@ -146,6 +164,7 @@ def valider_config(config, budget=None):
         return [f"Composants manquants : {', '.join(manquantes)}."]
     erreurs = []
     erreurs += verifier_socket(config)
+    erreurs += verifier_chipset(config)
     erreurs += verifier_ram(config)
     erreurs += verifier_alimentation(config)
     erreurs += verifier_boitier(config)

@@ -2,6 +2,7 @@ from regles import (
     valider_config,
     prix_total,
     verifier_socket,
+    verifier_chipset,
     verifier_ram,
     verifier_alimentation,
     GPU_INTEGREE,
@@ -62,7 +63,9 @@ def generer_configs(catalogue, budget, gpu_integree=False):
     configs = []
     for cpu in catalogue["cpu"]:
         for carte in catalogue["carte_mere"]:
-            if verifier_socket({"cpu": cpu, "carte_mere": carte}):
+            if verifier_socket({"cpu": cpu, "carte_mere": carte}) or verifier_chipset(
+                {"cpu": cpu, "carte_mere": carte}
+            ):
                 continue
             for ram in catalogue["ram"]:
                 if verifier_ram({"cpu": cpu, "carte_mere": carte, "ram": ram}):

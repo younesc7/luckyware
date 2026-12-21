@@ -272,76 +272,6 @@ def test_taille_stockage():
     assert taille_stockage(500) == "500 Go"
 
 
-# --- Phrase d'accroche : garde-fou strict (sans Ollama) ---
-import pytest
-from ia import (verifier_accroche, accroche_par_defaut, ACCROCHES_PAR_DEFAUT,
-                ACCROCHE_SANS_CARTE, MAX_MOTS_ACCROCHE)
-
-GAMING = _config("cpu15", "gpu03")
-BUREAU = _config("cpu14", None)
-BONNE = "Une config bien équilibrée pour jouer sereinement, qui garde de la marge pour la suite."
-
-
-def test_accroche_correcte_gardee():
-    assert verifier_accroche(BONNE, GAMING, "gaming", []) == BONNE
-
-
-def test_seule_la_premiere_phrase_compte():
-    texte = BONNE + " La RTX 5060 Ti est géniale."
-    assert verifier_accroche(texte, GAMING, "gaming", []) == BONNE
-
-
-def test_guillemets_autour_retires():
-    assert verifier_accroche(f"« {BONNE} »", GAMING, "gaming", []) == BONNE
-
-
-@pytest.mark.parametrize("phrase", [
-    "Avec ce Core i5-12400, tu as une base solide pour jouer.",      # composant
-    "Une config Intel bien équilibrée pour jouer sereinement.",       # marque
-    "Une config Corsair bien pensée pour jouer.",                     # marque absente des familles
-    "Une config parfaite pour jouer en 1440p sans te ruiner.",        # chiffre
-    "Une config pour jouer à tous les jeux en ultra.",                # promesse
-    "Une config fluide pour tes parties en ligne.",                   # promesse
-    "Une config qui affiche beaucoup d'images par seconde.",          # promesse
-    "Une config pour jouer en 4K tranquillement.",                    # promesse (et chiffre)
-    "Une config avec beaucoup de mémoire NVMe rapide pour jouer.",    # famille de composant
-])
-def test_accroche_refusee_remplacee_par_defaut(phrase):
-    assert verifier_accroche(phrase, GAMING, "gaming", []) == ACCROCHES_PAR_DEFAUT["gaming"]
-
-
-def test_accroche_trop_longue_refusee():
-    longue = " ".join(["mot"] * (MAX_MOTS_ACCROCHE + 1)) + "."
-    assert verifier_accroche(longue, GAMING, "gaming", []) == ACCROCHES_PAR_DEFAUT["gaming"]
-    juste = " ".join(["mot"] * MAX_MOTS_ACCROCHE) + "."
-    assert verifier_accroche(juste, GAMING, "gaming", []) == juste
-
-
-def test_accroche_vide_refusee():
-    assert verifier_accroche("", GAMING, "creation", []) == ACCROCHES_PAR_DEFAUT["creation"]
-    assert verifier_accroche(None, GAMING, "creation", []) == ACCROCHES_PAR_DEFAUT["creation"]
-
-
-def test_anciens_garde_fous_valables_pour_l_accroche():
-    phrase = "Une config sans compromis pour jouer sereinement."
-    assert verifier_accroche(phrase, GAMING, "gaming", POINTS) == ACCROCHES_PAR_DEFAUT["gaming"]
-    assert verifier_accroche(phrase, GAMING, "gaming", []) == phrase  # pas de point À savoir
-    phrase = "Une config économique, avec une Radeon discrète pour tes vidéos."
-    assert verifier_accroche(phrase, BUREAU, "bureautique", []) == ACCROCHE_SANS_CARTE
-
-
-def test_accroche_par_defaut_selon_l_usage_et_la_carte():
-    assert accroche_par_defaut("bureautique", BUREAU) == ACCROCHE_SANS_CARTE
-    for profil in ("gaming", "creation", "bureautique", "polyvalent"):
-        assert accroche_par_defaut(profil, GAMING) == ACCROCHES_PAR_DEFAUT[profil]
-    assert not any(ch.isdigit() for ch in " ".join(ACCROCHES_PAR_DEFAUT.values()))
-
-
-def test_accroche_qui_vouvoie_refusee():
-    phrase = "Une config équilibrée pour vos parties, dans votre budget."
-    assert verifier_accroche(phrase, GAMING, "gaming", []) == ACCROCHES_PAR_DEFAUT["gaming"]
-
-
 # --- Raisons du choix (calculées par le code, sans Ollama) ---
 from ia import raisons_du_choix, marge_alimentation
 
@@ -408,3 +338,82 @@ def test_raison_alimentation_et_budget():
 def test_marge_alimentation():
     assert marge_alimentation(_config("cpu14", None)) == (160, "marge confortable")
     assert marge_alimentation(_config("cpu15", "gpu08")) == (428, "marge suffisante")
+
+
+# --- Explication : garde-fou (sans Ollama) ---
+import pytest
+from ia import (verifier_explication, explication_de_secours, noms_cites, nombres_cites,
+                MAX_MOTS_EXPLICATION)
+
+GAMING = _config("cpu15", "gpu03")   # Core i5-12400 + RTX 5060 Ti, alimentation Corsair
+BUREAU = _config("cpu14", None)      # Core i3-12100, puce intégrée
+RAISONS = raisons_du_choix(GAMING, 1000, "gaming")
+SECOURS = explication_de_secours(RAISONS)
+PART = round(100 * 450 / prix_total(GAMING))
+RESTE = 1000 - prix_total(GAMING)
+BONNE = (f"Ta RTX 5060 Ti prend {PART} % du prix, car en jeu c'est la pièce qui compte le plus. "
+         f"Avec 32 Go de RAM, tu es à l'aise, et il te reste {RESTE} €.")
+
+
+def test_version_de_secours_met_les_raisons_bout_a_bout():
+    assert SECOURS == " ".join(texte for _, texte in RAISONS)
+    assert SECOURS.startswith("La RTX 5060 Ti représente")
+
+
+def test_explication_correcte_gardee():
+    assert verifier_explication(BONNE, RAISONS, GAMING, []) == BONNE
+    assert verifier_explication(f"« {BONNE} »", RAISONS, GAMING, []) == BONNE
+
+
+@pytest.mark.parametrize("texte", [
+    f"Ta RTX 5060 Ti prend {PART} % du prix et tient le 1440p.",        # chiffre absent
+    "Ton Ryzen et ta RTX 5060 Ti forment un duo équilibré pour jouer.",  # famille absente
+    "Ta carte prend une bonne part du prix, et l'alimentation Corsair suit.",  # marque absente
+    "Ta RTX 4070 prend une bonne part du prix.",                        # modèle et chiffre absents
+])
+def test_fait_absent_des_raisons_donne_la_version_de_secours(texte):
+    assert verifier_explication(texte, RAISONS, GAMING, []) == SECOURS
+
+
+@pytest.mark.parametrize("texte", [
+    "Une config pour jouer à tous les jeux en ultra.",
+    "Une config fluide pour tes parties en ligne.",
+    "Une config qui affiche beaucoup d'images par seconde.",
+    "Une config pour jouer en 4K tranquillement.",
+])
+def test_promesse_de_performance_donne_la_version_de_secours(texte):
+    assert verifier_explication(texte, RAISONS, GAMING, []) == SECOURS
+
+
+def test_vouvoiement_donne_la_version_de_secours():
+    texte = "Ta config est équilibrée pour vos parties, dans votre budget."
+    assert verifier_explication(texte, RAISONS, GAMING, []) == SECOURS
+
+
+def test_trop_longue_ou_trop_de_phrases():
+    longue = " ".join(["mot"] * (MAX_MOTS_EXPLICATION + 1)) + "."
+    assert verifier_explication(longue, RAISONS, GAMING, []) == SECOURS
+    juste = " ".join(["mot"] * MAX_MOTS_EXPLICATION) + "."
+    assert verifier_explication(juste, RAISONS, GAMING, []) == juste
+    quatre = "Une phrase. Deux phrases. Trois phrases. Quatre phrases."
+    assert verifier_explication(quatre, RAISONS, GAMING, []) == SECOURS
+
+
+def test_explication_vide():
+    assert verifier_explication("", RAISONS, GAMING, []) == SECOURS
+    assert verifier_explication(None, RAISONS, GAMING, []) == SECOURS
+
+
+def test_anciens_garde_fous_valables_pour_l_explication():
+    texte = "Une config sans compromis pour jouer sereinement."
+    assert verifier_explication(texte, RAISONS, GAMING, POINTS) == SECOURS
+    assert verifier_explication(texte, RAISONS, GAMING, []) == texte
+    raisons = raisons_du_choix(BUREAU, 600, "bureautique")
+    texte = "Une config économique, avec une Radeon discrète pour tes vidéos."
+    assert verifier_explication(texte, raisons, BUREAU, []) == explication_de_secours(raisons)
+
+
+def test_noms_et_nombres_cites():
+    assert noms_cites("Ta RTX 5060 Ti et ton Core i5-12400") >= {"rtx", "core i5", "core i5-12400"}
+    assert noms_cites("Une config équilibrée pour jouer.") == set()
+    assert nombres_cites("Il te reste 1 200 € et 32 Go.") == {"1200", "32"}

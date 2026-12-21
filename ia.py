@@ -293,22 +293,12 @@ def retirer_cartes_inventees(texte, config):
 
 
 # ---------------------------------------------------------------------------
-# Phrase d'accroche : seule chose écrite par l'IA, contrôlée par le code
+# Explication : l'IA reformule les raisons du code, le code vérifie
 # ---------------------------------------------------------------------------
-MAX_MOTS_ACCROCHE = 25
+MAX_MOTS_EXPLICATION = 60
+MAX_PHRASES_EXPLICATION = 3
 
-ACCROCHES_PAR_DEFAUT = {
-    "gaming": "Une config équilibrée pensée pour le jeu, qui reste dans ton budget.",
-    "creation": "Une config équilibrée pensée pour la création et le montage, "
-                "qui reste dans ton budget.",
-    "bureautique": "Une config simple et efficace pour la bureautique, qui reste dans ton budget.",
-    "polyvalent": "Une config équilibrée pour un peu de tout : jeu, montage et bureautique.",
-}
-ACCROCHE_SANS_CARTE = ("Une config simple et économique : pas de carte graphique à payer, "
-                       "donc un PC plus silencieux et plus sobre.")
-ACCROCHE_GENERIQUE = "Une config équilibrée pour ton usage, qui reste dans ton budget."
-
-# Promesses de performance interdites dans l'accroche
+# Promesses de performance interdites dans l'explication
 PROMESSE_PERFORMANCE = re.compile(
     r"\bultra\b|tou(?:s|tes) (?:les|tes) jeux|n'importe quel jeu|fluid|\bfps\b|"
     r"images? par seconde|\bà fond\b|au maximum|\bmax(?:imum|imal)?\b|réglages? (?:élevés|max)|"
@@ -318,16 +308,16 @@ PROMESSE_PERFORMANCE = re.compile(
     r"très rapide|ultra[- ]rapide|\b[48]k\b",
     re.IGNORECASE,
 )
-# Lucky tutoie : une accroche qui vouvoie est refusée
+# Lucky tutoie : une explication qui vouvoie est refusée
 VOUVOIEMENT = re.compile(r"\b(?:vous|votre|vos)\b", re.IGNORECASE)
-# Familles de composants : interdites aussi (version stricte : aucun composant cité)
+# Familles de composants (RTX, Ryzen…) : comptent comme des noms de composants
 FAMILLES_COMPOSANTS = ("rtx", "gtx", "geforce", "radeon", "rx", "ryzen", "core i3", "core i5",
                        "core i7", "core i9", "core ultra", "threadripper", "arc", "ddr4", "ddr5",
                        "nvme", "sata")
 
 
-def _noms_interdits():
-    """Marques, fabricants et modèles du catalogue : l'accroche ne doit en citer aucun."""
+def _noms_composants():
+    """Marques, fabricants, modèles du catalogue et familles de composants."""
     noms = set(FAMILLES_COMPOSANTS)
     for composants in CATALOGUE.values():
         for c in composants:
@@ -339,83 +329,83 @@ def _noms_interdits():
     return noms
 
 
-NOMS_INTERDITS = _noms_interdits()
+NOMS_COMPOSANTS = _noms_composants()
 
 
-def cite_un_composant(phrase):
-    t = phrase.lower()
-    return any(re.search(rf"(?<!\w){re.escape(nom)}(?!\w)", t) for nom in NOMS_INTERDITS)
 
 
-def accroche_par_defaut(profil, config):
-    if est_gpu_integree(config["gpu"]):
-        return ACCROCHE_SANS_CARTE
-    return ACCROCHES_PAR_DEFAUT.get(profil, ACCROCHE_GENERIQUE)
+
+def noms_cites(texte):
+    """Noms de composants présents dans le texte (marques, modèles, familles)."""
+    t = (texte or "").lower()
+    return {nom for nom in NOMS_COMPOSANTS if re.search(rf"(?<!\w){re.escape(nom)}(?!\w)", t)}
 
 
-def verifier_accroche(texte, config, profil, points):
-    """Garde-fou (version stricte) : renvoie la phrase de l'IA, ou la phrase par défaut.
+def nombres_cites(texte):
+    """Nombres présents dans le texte (« 1 200 » compte comme 1200)."""
+    t = re.sub(r"(?<=\d)[ \u202f\xa0](?=\d{3}\b)", "", texte or "")
+    return set(re.findall(r"\d+", t))
 
-    Refusée si : vide, plus de 25 mots, un chiffre, un composant / une marque,
-    une promesse de performance, du vouvoiement, « sans compromis » (avec des points À savoir),
-    ou une carte graphique alors qu'il n'y en a pas. Seule la première phrase compte.
+
+def explication_de_secours(raisons):
+    """Version de secours : les raisons du code, mises bout à bout."""
+    return " ".join(texte for _, texte in raisons)
+
+
+def verifier_explication(texte, raisons, config, points):
+    """Garde-fou : renvoie le texte de l'IA, ou la version de secours.
+
+    Refusé si : vide, plus de 3 phrases ou de 60 mots, un chiffre ou un nom de
+    composant absent des raisons, une promesse de performance, du vouvoiement,
+    « sans compromis » (avec des points À savoir) ou une carte graphique inventée.
     """
-    defaut = accroche_par_defaut(profil, config)
-    phrases = re.split(r"(?<=[.!?…])\s+", (texte or "").strip().strip("\"«» "))
-    phrase = phrases[0].strip() if phrases else ""
-    if not phrase:
-        return defaut
-    if retirer_sans_compromis(phrase, points) != phrase:
-        return defaut
-    if retirer_cartes_inventees(phrase, config) != phrase:
-        return defaut
-    if len(phrase.split()) > MAX_MOTS_ACCROCHE:
-        return defaut
-    if re.search(r"\d", phrase):
-        return defaut
-    if cite_un_composant(phrase) or PROMESSE_PERFORMANCE.search(phrase):
-        return defaut
-    if VOUVOIEMENT.search(phrase):
-        return defaut
-    return phrase
+    secours = explication_de_secours(raisons)
+    t = (texte or "").strip().strip("\"«» ")
+    if not t:
+        return secours
+    phrases = [p for p in re.split(r"(?<=[.!?…])\s+", t) if p.strip()]
+    if len(phrases) > MAX_PHRASES_EXPLICATION or len(t.split()) > MAX_MOTS_EXPLICATION:
+        return secours
+    if not nombres_cites(t) <= nombres_cites(secours):
+        return secours
+    if not noms_cites(t) <= noms_cites(secours):
+        return secours
+    if PROMESSE_PERFORMANCE.search(t) or VOUVOIEMENT.search(t):
+        return secours
+    if retirer_sans_compromis(t, points) != t or retirer_cartes_inventees(t, config) != t:
+        return secours
+    return t
 
 
-def rediger_accroche(budget, profil, precisions, config):
-    """L'IA écrit UNE phrase d'accroche ; le code la vérifie (verifier_accroche)."""
+def rediger_explication(budget, profil, config, contraintes=None):
+    """L'IA reformule UNIQUEMENT les raisons calculées par le code ; le code vérifie."""
+    raisons = raisons_du_choix(config, budget, profil, contraintes)
     points = points_attention(config, profil)
-    lignes = "\n".join(f"- {cat} : {decrire_composant(c)}" for cat, c in config.items())
+    liste = "\n".join(f"- ({categorie}) {texte}" for categorie, texte in raisons)
     prompt = (
-        f"Un utilisateur cherche un PC pour un usage de type "
-        f"'{DESCRIPTIONS_USAGE.get(profil, profil)}'. "
-        f"Ses précisions : {precisions or 'aucune'}.\n"
-        f"Voici la configuration retenue (pour toi seulement) :\n{lignes}\n\n"
-        "Écris UNE seule phrase d'accroche en français, de 25 mots maximum, en le "
-        "tutoyant, qui dit pourquoi cette configuration convient à son usage. "
-        "Parle seulement de l'usage et de l'équilibre de la configuration. "
-        "Règles strictes :\n"
-        "1) ne cite aucun composant, aucune marque et aucun modèle ;\n"
-        "2) n'écris aucun chiffre ni aucun nombre ;\n"
-        "3) ne promets aucune performance : pas de « ultra », « tous les jeux », "
-        "« fluide », « 4K », d'images par seconde ou de résolution ;\n"
-        "4) tutoie-le : écris « tu », « ton », « tes », jamais « vous » ni « votre » ;\n"
-        "5) réponds uniquement par la phrase, sans guillemets.\n"
-        "Exemple de ton (à ne pas recopier) : « Une config bien équilibrée qui te "
-        "laissera monter tes vidéos sereinement, sans dépenser plus que prévu. »"
+        "Voici les raisons du choix d'une configuration PC, calculées par un programme :\n"
+        f"{liste}\n\n"
+        "Reformule ces raisons pour l'utilisateur en 2 ou 3 phrases, 60 mots maximum, "
+        "en le tutoyant. Règles strictes :\n"
+        "1) utilise uniquement ces raisons : n'ajoute aucun fait, aucun chiffre et aucun "
+        "composant ;\n"
+        "2) recopie les chiffres et les noms exactement comme ils sont écrits ;\n"
+        "3) ne promets aucune performance (« ultra », « tous les jeux », « fluide », « 4K », "
+        "images par seconde…) ;\n"
+        "4) tutoie : « tu », « ton », « tes », jamais « vous » ni « votre » ;\n"
+        "5) tu peux laisser de côté les raisons les moins importantes ;\n"
+        "6) réponds uniquement par le texte, sans titre ni liste."
     )
     if points:
-        prompt += ("\n6) cette configuration a des limites : n'écris jamais « sans compromis », "
-                   "« sans défaut » ni rien d'équivalent ; parle plutôt du meilleur compromis "
-                   "pour ce budget.")
-    if est_gpu_integree(config["gpu"]):
-        prompt += ("\n7) il n'y a pas de carte graphique : présente-le comme un avantage "
-                   "(prix plus bas, PC plus silencieux, consomme moins).")
+        prompt += ("\n7) n'écris jamais « sans compromis », « sans défaut », « aucun "
+                   "problème » ni rien d'équivalent.")
     reponse = ollama.chat(
         model=MODELE,
         messages=[{"role": "user", "content": prompt}],
         think=False,
         options={"num_ctx": 4096, "temperature": 0.3},
     )
-    return verifier_accroche(reponse["message"]["content"], config, profil, points)
+    return verifier_explication(reponse["message"]["content"], raisons, config, points)
 
 
 # ---------------------------------------------------------------------------
@@ -567,7 +557,7 @@ def proposer(budget, profil, precisions="", contraintes=None):
     if not candidates:
         return None, message_budget_insuffisant(contraintes, profil)
     config = choisir(budget, profil, precisions, candidates)
-    return config, rediger_accroche(budget, profil, precisions, config)
+    return config, rediger_explication(budget, profil, config, contraintes)
 
 
 if __name__ == "__main__":

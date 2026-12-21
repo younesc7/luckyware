@@ -1,11 +1,11 @@
-id,marque,modele,prix_eur,chipset,vram_go,tdp_w,longueur_mm,alim_conseillee_w,perf_score
-gpu01,MSI,RTX 4060 Ventus 2X,300,RTX 4060,8,115,199,550,48
-gpu02,ASUS,Dual RTX 4060 Ti,400,RTX 4060 Ti,8,160,227,550,55
-gpu03,Gigabyte,RTX 5060 Ti Windforce 16Go,450,RTX 5060 Ti,16,180,281,600,62
-gpu04,MSI,RTX 4070 Super Ventus 2X,600,RTX 4070 Super,12,220,242,650,70
-gpu05,ASUS,Prime RTX 5070,600,RTX 5070,12,250,305,650,72
-gpu06,MSI,RTX 5070 Ti Gaming Trio,900,RTX 5070 Ti,16,300,338,750,82
-gpu07,Sapphire,Pulse RX 7600,260,RX 7600,8,165,240,550,45
-gpu08,Sapphire,Pulse RX 7800 XT,500,RX 7800 XT,16,263,280,700,68
-gpu09,Sapphire,Pulse RX 9070 XT,700,RX 9070 XT,16,304,320,750,85
-gpu10,ASUS,ROG Strix RTX 5080,1300,RTX 5080,16,360,357,850,90
+id,marque,fabricant,modele,prix_eur,chipset,vram_go,tdp_w,longueur_mm,alim_conseillee_w,perf_score
+gpu01,MSI,Nvidia,RTX 4060 Ventus 2X,300,RTX 4060,8,115,199,550,48
+gpu02,ASUS,Nvidia,Dual RTX 4060 Ti,400,RTX 4060 Ti,8,160,227,550,55
+gpu03,Gigabyte,Nvidia,RTX 5060 Ti Windforce 16Go,450,RTX 5060 Ti,16,180,281,600,62
+gpu04,MSI,Nvidia,RTX 4070 Super Ventus 2X,600,RTX 4070 Super,12,220,242,650,70
+gpu05,ASUS,Nvidia,Prime RTX 5070,600,RTX 5070,12,250,305,650,72
+gpu06,MSI,Nvidia,RTX 5070 Ti Gaming Trio,900,RTX 5070 Ti,16,300,338,750,82
+gpu07,Sapphire,AMD,Pulse RX 7600,260,RX 7600,8,165,240,550,45
+gpu08,Sapphire,AMD,Pulse RX 7800 XT,500,RX 7800 XT,16,263,280,700,68
+gpu09,Sapphire,AMD,Pulse RX 9070 XT,700,RX 9070 XT,16,304,320,750,85
+gpu10,ASUS,Nvidia,ROG Strix RTX 5080,1300,RTX 5080,16,360,357,850,90

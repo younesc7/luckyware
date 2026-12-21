@@ -1,7 +1,7 @@
 """Tests des offres des boutiques (data/offres.csv), sans réseau ni Ollama."""
 from datetime import date
 
-from catalogue import (charger_catalogue, charger_offres, est_un_exemple, lire_date,
+from catalogue import (appliquer_offres, charger_catalogue, charger_offres, est_un_exemple, lire_date,
                        lire_lignes_offres, lire_prix, verifier_offres)
 
 CATALOGUE = charger_catalogue()
@@ -87,3 +87,60 @@ def test_charger_offres_garde_les_lignes_valides(tmp_path):
 
 def test_fichier_absent_aucune_offre(tmp_path):
     assert charger_offres(CATALOGUE, tmp_path / "absent.csv") == {}
+
+
+# --- Prix utilisé par le moteur : la meilleure offre ---
+
+def offre(prix, boutique="Amazon", jour=date(2026, 12, 15)):
+    return {"boutique": boutique, "prix_eur": prix,
+            "url": f"https://exemple.test/{boutique}", "date_releve": jour}
+
+
+def composant(catalogue, categorie, id_composant):
+    return next(c for c in catalogue[categorie] if c["id"] == id_composant)
+
+
+def test_la_meilleure_offre_donne_le_prix():
+    offres = {"gpu03": [offre(470, "TopAchat"), offre(440, "Amazon"), offre(455, "LDLC")]}
+    avec_offres = appliquer_offres(CATALOGUE, offres)
+    gpu = composant(avec_offres, "gpu", "gpu03")
+    assert gpu["prix_eur"] == 440
+    assert gpu["offre"]["boutique"] == "Amazon"
+    assert gpu["prix_catalogue"] == composant(CATALOGUE, "gpu", "gpu03")["prix_eur"]
+
+
+def test_a_prix_egal_l_offre_la_plus_recente():
+    offres = {"gpu03": [offre(440, "Amazon", date(2026, 11, 1)),
+                        offre(440, "TopAchat", date(2026, 12, 10))]}
+    gpu = composant(appliquer_offres(CATALOGUE, offres), "gpu", "gpu03")
+    assert gpu["offre"]["boutique"] == "TopAchat"
+
+
+def test_composant_sans_offre_inchange():
+    avec_offres = appliquer_offres(CATALOGUE, {"gpu03": [offre(440)]})
+    assert composant(avec_offres, "cpu", "cpu14") == composant(CATALOGUE, "cpu", "cpu14")
+    assert appliquer_offres(CATALOGUE, {}) == CATALOGUE
+
+
+def test_le_catalogue_d_origine_n_est_pas_modifie():
+    avant = composant(CATALOGUE, "gpu", "gpu03")["prix_eur"]
+    appliquer_offres(CATALOGUE, {"gpu03": [offre(1)]})
+    assert composant(CATALOGUE, "gpu", "gpu03")["prix_eur"] == avant
+    assert "offre" not in composant(CATALOGUE, "gpu", "gpu03")
+
+
+def test_le_moteur_utilise_le_prix_des_offres():
+    from generateur import budget_minimum
+    from regles import prix_total
+    moins_cher = {c["id"]: [offre(max(1, c["prix_eur"] - 10))]
+                  for composants in CATALOGUE.values() for c in composants}
+    avec_offres = appliquer_offres(CATALOGUE, moins_cher)
+    assert budget_minimum(avec_offres) < budget_minimum(CATALOGUE)
+    from generateur import meilleures_configs
+    config = meilleures_configs(avec_offres, 1000, "gaming", 1)[0]
+    assert prix_total(config) == sum(c["offre"]["prix_eur"] for c in config.values())
+
+
+def test_ia_utilise_le_catalogue_avec_offres():
+    import ia
+    assert ia.CATALOGUE == appliquer_offres(CATALOGUE, charger_offres(CATALOGUE))

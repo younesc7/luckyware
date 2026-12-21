@@ -149,3 +149,25 @@ def charger_offres(catalogue, chemin=FICHIER_OFFRES, aujourd_hui=None):
         }
         offres.setdefault(ligne["id_composant"].strip(), []).append(offre)
     return offres
+
+
+def appliquer_offres(catalogue, offres):
+    """Copie du catalogue où chaque composant prend le prix de sa meilleure offre.
+
+    Meilleure offre = la moins chère (à prix égal, la plus récente). Le composant
+    garde son prix du catalogue dans « prix_catalogue » et l'offre retenue dans
+    « offre ». Sans offre, rien ne change. Le catalogue d'origine n'est pas modifié.
+    """
+    nouveau = {}
+    for categorie, composants in catalogue.items():
+        liste = []
+        for composant in composants:
+            offres_composant = offres.get(composant["id"])
+            if offres_composant:
+                meilleure = min(offres_composant,
+                                key=lambda o: (o["prix_eur"], -o["date_releve"].toordinal()))
+                composant = dict(composant, prix_catalogue=composant["prix_eur"],
+                                 prix_eur=meilleure["prix_eur"], offre=meilleure)
+            liste.append(composant)
+        nouveau[categorie] = liste
+    return nouveau

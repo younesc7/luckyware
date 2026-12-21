@@ -1,17 +1,25 @@
 import json
+import os
 import re
 from functools import lru_cache
 
 import ollama
 
-from catalogue import charger_catalogue
+from catalogue import charger_catalogue, charger_offres, appliquer_offres, FICHIER_OFFRES
 from generateur import (
     meilleures_configs, budget_minimum, filtrer_catalogue, gpu_integree_permise,
 )
 from regles import prix_total, est_gpu_integree, consommation_estimee
 
 MODELE = "qwen3.5:9b"
-CATALOGUE = charger_catalogue()
+# Catalogue utilisé par le moteur : chaque composant prend le prix de sa meilleure
+# offre (data/offres.csv), sinon il garde le prix du catalogue.
+# LUCKYWARE_OFFRES permet d'utiliser un autre fichier d'offres (pour les essais).
+_CATALOGUE_DE_BASE = charger_catalogue()
+CATALOGUE = appliquer_offres(
+    _CATALOGUE_DE_BASE,
+    charger_offres(_CATALOGUE_DE_BASE, os.environ.get("LUCKYWARE_OFFRES", FICHIER_OFFRES)),
+)
 # Calculé une seule fois au démarrage, à partir du catalogue (None si aucun PC possible)
 BUDGET_MINIMUM = budget_minimum(CATALOGUE)  # PC avec carte graphique (tous les usages)
 # PC sans carte graphique (bureautique) : c'est le minimum le plus bas du catalogue
@@ -39,7 +47,7 @@ def decrire_composant(c):
     details = ", ".join(
         f"{cle}={val}"
         for cle, val in c.items()
-        if cle not in ("id", "marque", "modele", "prix_eur")
+        if cle not in ("id", "marque", "modele", "prix_eur", "prix_catalogue", "offre")
     )
     return f"{c['marque']} {c['modele']} ({c['prix_eur']} €) [{details}]"
 

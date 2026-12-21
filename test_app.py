@@ -11,7 +11,7 @@ import ia
 from catalogue import charger_catalogue
 from generateur import filtrer_catalogue, meilleures_configs
 
-CATALOGUE = charger_catalogue()
+CATALOGUE = ia.CATALOGUE
 NVIDIA = {"marque_gpu": "Nvidia"}
 
 

@@ -1,9 +1,10 @@
 import json
+from functools import lru_cache
 
 import ollama
 
 from catalogue import charger_catalogue
-from generateur import meilleures_configs, budget_minimum
+from generateur import meilleures_configs, budget_minimum, filtrer_catalogue
 from regles import prix_total
 
 MODELE = "qwen3.5:9b"
@@ -110,8 +111,119 @@ def expliquer(budget, profil, precisions, config):
     return reponse["message"]["content"]
 
 
-def message_budget_insuffisant():
+# ---------------------------------------------------------------------------
+# Précisions : l'IA interprète le texte, le code vérifie et applique
+# ---------------------------------------------------------------------------
+VALEURS_PERMISES = {
+    "marque_gpu": ("Nvidia", "AMD"),
+    "marque_cpu": ("Intel", "AMD"),
+}
+RAM_MIN_GO, RAM_MAX_GO = 8, 128
+
+
+def nettoyer_contraintes(brut):
+    """Ne garde que les contraintes que le code sait appliquer.
+
+    L'IA peut se tromper ou inventer : tout ce qui n'est pas une valeur
+    attendue est ignoré. Renvoie par exemple {"marque_gpu": "Nvidia"}.
+    """
+    propres = {}
+    if not isinstance(brut, dict):
+        return propres
+    for cle, permises in VALEURS_PERMISES.items():
+        valeur = brut.get(cle)
+        if isinstance(valeur, str):
+            for permise in permises:
+                if valeur.strip().lower() == permise.lower():
+                    propres[cle] = permise
+    ram = brut.get("ram_min_go")
+    if isinstance(ram, (int, float)) and not isinstance(ram, bool):
+        if RAM_MIN_GO <= ram <= RAM_MAX_GO:
+            propres["ram_min_go"] = int(ram)
+    return propres
+
+
+def extraire_contraintes(precisions):
+    """Ollama transforme le texte libre en contraintes simples (JSON au format imposé).
+
+    L'IA ne fait qu'interpréter le texte : c'est generateur.filtrer_catalogue
+    qui applique ensuite ces contraintes.
+    """
+    if not precisions or not precisions.strip():
+        return {}
+    prompt = (
+        "Tu analyses les précisions d'une personne qui veut acheter un PC.\n"
+        f"Ses précisions : « {precisions} »\n\n"
+        "Remplis les champs suivants. Règles strictes :\n"
+        "- marque_gpu : 'Nvidia' si elle veut une carte graphique Nvidia (GeForce, RTX, "
+        "GTX), 'AMD' si elle veut une carte graphique AMD (Radeon, RX), sinon 'aucune'. "
+        "Si elle refuse une des deux marques, choisis l'autre.\n"
+        "- marque_cpu : 'Intel' si elle veut un processeur Intel (Core, i5, i7, i9), "
+        "'AMD' si elle veut un processeur AMD (Ryzen), sinon 'aucune'. Si elle refuse "
+        "une des deux marques, choisis l'autre.\n"
+        "- ram_min_go : la quantité minimum de mémoire RAM demandée, en Go, sinon 0.\n"
+        "N'invente rien : si le texte ne parle pas d'un point, réponds 'aucune' ou 0."
+    )
+    schema = {
+        "type": "object",
+        "properties": {
+            "marque_gpu": {"type": "string", "enum": ["Nvidia", "AMD", "aucune"]},
+            "marque_cpu": {"type": "string", "enum": ["Intel", "AMD", "aucune"]},
+            "ram_min_go": {"type": "integer"},
+        },
+        "required": ["marque_gpu", "marque_cpu", "ram_min_go"],
+    }
+    reponse = ollama.chat(
+        model=MODELE,
+        messages=[{"role": "user", "content": prompt}],
+        format=schema,
+        think=False,
+        options={"num_ctx": 2048, "temperature": 0},
+    )
+    try:
+        brut = json.loads(reponse["message"]["content"])
+    except (json.JSONDecodeError, TypeError):
+        return {}
+    return nettoyer_contraintes(brut)
+
+
+def decrire_contraintes(contraintes):
+    """{"marque_gpu": "Nvidia", "ram_min_go": 32} -> « carte graphique Nvidia, au moins 32 Go de RAM »"""
+    contraintes = contraintes or {}
+    morceaux = []
+    if contraintes.get("marque_gpu"):
+        morceaux.append(f"carte graphique {contraintes['marque_gpu']}")
+    if contraintes.get("marque_cpu"):
+        morceaux.append(f"processeur {contraintes['marque_cpu']}")
+    if contraintes.get("ram_min_go"):
+        morceaux.append(f"au moins {contraintes['ram_min_go']} Go de RAM")
+    return ", ".join(morceaux)
+
+
+@lru_cache(maxsize=32)
+def _minimum_filtre(contraintes_triees):
+    return budget_minimum(filtrer_catalogue(CATALOGUE, dict(contraintes_triees)))
+
+
+def minimum_pour(contraintes=None):
+    """Budget minimum d'un PC complet qui respecte les contraintes (None si impossible)."""
+    if not contraintes:
+        return BUDGET_MINIMUM
+    return _minimum_filtre(tuple(sorted(contraintes.items())))
+
+
+def message_budget_insuffisant(contraintes=None):
     """Message quand aucune config n'entre dans le budget : donne le minimum calculé."""
+    if contraintes:
+        criteres = decrire_contraintes(contraintes)
+        minimum = minimum_pour(contraintes)
+        if minimum is None:
+            return (f"Aucun PC du catalogue ne peut respecter tes critères ({criteres}). "
+                    "Essaie d'en retirer un ?")
+        return (
+            f"Avec tes critères ({criteres}), il faut au moins {minimum} € pour un PC "
+            "complet. Veux-tu essayer avec ce budget ?"
+        )
     if BUDGET_MINIMUM is None:
         return "Le catalogue ne permet de monter aucun PC complet pour le moment."
     return (
@@ -120,10 +232,17 @@ def message_budget_insuffisant():
     )
 
 
-def proposer(budget, profil, precisions=""):
-    candidates = meilleures_configs(CATALOGUE, budget, profil, nombre=4)
+def proposer(budget, profil, precisions="", contraintes=None):
+    """Renvoie (config, explication), ou (None, message) si rien n'est possible.
+
+    contraintes : si on ne les donne pas, elles sont extraites des précisions.
+    """
+    if contraintes is None:
+        contraintes = extraire_contraintes(precisions)
+    catalogue = filtrer_catalogue(CATALOGUE, contraintes)
+    candidates = meilleures_configs(catalogue, budget, profil, nombre=4)
     if not candidates:
-        return None, message_budget_insuffisant()
+        return None, message_budget_insuffisant(contraintes)
     config = choisir(budget, profil, precisions, candidates)
     return config, expliquer(budget, profil, precisions, config)
 

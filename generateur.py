@@ -64,6 +64,18 @@ def generer_configs(catalogue, budget):
     return configs
 
 
+def budget_minimum(catalogue):
+    """Prix de la config valide la moins chère du catalogue (None s'il n'y en a aucune).
+
+    On demande à generer_configs toutes les configs valides, sans limite de
+    budget (budget infini), puis on garde le plus petit prix total.
+    """
+    configs = generer_configs(catalogue, float("inf"))
+    if not configs:
+        return None
+    return min(prix_total(config) for config in configs)
+
+
 def score(config, profil, budget):
     p = PROFILS[profil]
     ram_score = min(config["ram"]["capacite_go"], 64) / 64 * 100

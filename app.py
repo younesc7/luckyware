@@ -196,6 +196,7 @@ def initialiser():
     st.session_state.precisions = None
     st.session_state.etape = "budget"
     st.session_state.humeur = "salut"
+    st.session_state.en_attente = []  # messages reçus pendant que Lucky calcule
 
 
 def dire(texte, humeur=None):
@@ -274,11 +275,21 @@ def traiter(texte):
     question_suivante()
 
 
+@st.cache_data(show_spinner=False, ttl=3600, max_entries=50)
+def proposer_memorise(budget, profil, precisions):
+    """Appelle ia.proposer et garde le résultat en mémoire pendant 1 heure.
+
+    Si la page est relancée juste après le calcul, Lucky retrouve le résultat
+    tout de suite au lieu de refaire 15 secondes de calcul.
+    """
+    return proposer(budget, profil, precisions)
+
+
 def chercher():
     """Lance la recherche (ia.proposer) et range le résultat dans la conversation."""
     s = st.session_state
     try:
-        config, explication = proposer(s.budget, s.profil, s.precisions or "")
+        config, explication = proposer_memorise(s.budget, s.profil, s.precisions or "")
     except Exception as erreur:  # Ollama éteint, modèle absent…
         s.etape = "fini"
         dire("Oups, je n'arrive pas à joindre mon cerveau (Ollama). Vérifie qu'Ollama est bien "
@@ -373,12 +384,33 @@ st.markdown(STYLE, unsafe_allow_html=True)
 if "messages" not in st.session_state:
     initialiser()
 
+s = st.session_state
+if "en_attente" not in s:
+    s.en_attente = []
+
+# Pendant le calcul (étape « recherche »), la saisie et les boutons sont bloqués.
+# Sinon, un message ou un clic relancerait la page et couperait le calcul en cours.
+recherche = s.etape == "recherche"
+saisie = st.chat_input(
+    "Lucky réfléchit… patiente quelques secondes" if recherche else "Écris ton message à Lucky…",
+    disabled=recherche,
+    key="saisie",  # clé fixe : c'est toujours la même zone, même si son texte d'aide change
+)
+
+# Tout message reçu (saisie ou bouton) passe par une file d'attente : s'il arrive
+# pendant le calcul, il est gardé de côté et lu juste après, au lieu d'être perdu.
+nouveau = saisie or s.pop("entree", None)
+if nouveau:
+    s.en_attente.append(nouveau)
+
 # Le message est traité avant l'affichage, pour que Lucky réagisse tout de suite
-saisie = st.chat_input("Écris ton message à Lucky…")
-entree = saisie or st.session_state.pop("entree", None)
-if entree:
-    traiter(entree)
-recherche = st.session_state.etape == "recherche"
+while not recherche and s.en_attente:
+    traiter(s.en_attente.pop(0))
+    recherche = s.etape == "recherche"
+    if recherche:
+        # On redessine la page tout de suite : la saisie apparaît bloquée
+        # avant que le calcul (environ 15 secondes) ne commence.
+        st.rerun()
 
 with st.sidebar:
     st.markdown(
@@ -387,7 +419,7 @@ with st.sidebar:
         '<div class="couture"></div></div>',
         unsafe_allow_html=True,
     )
-    if st.button("🔄 Nouvelle conversation", use_container_width=True):
+    if st.button("🔄 Nouvelle conversation", use_container_width=True, disabled=recherche):
         initialiser()
         st.rerun()
     st.caption("Lucky vérifie la compatibilité de chaque pièce (socket, RAM, alimentation, "
@@ -398,6 +430,13 @@ dernier_lucky = max(i for i, m in enumerate(messages) if m["role"] == "assistant
 for i, message in enumerate(messages):
     anime = i == dernier_lucky and not recherche
     afficher_message(i, message, st.session_state.humeur if anime else None)
+
+# Messages envoyés pendant le calcul : affichés tout de suite, lus après la recherche
+for j, texte in enumerate(s.en_attente):
+    bulle_moi(f"attente-{j}", texte)
+if s.en_attente:
+    _, zone = st.columns([2.5, 7.5])
+    zone.caption("Lucky lira ce message juste après sa recherche.")
 
 # Réponses rapides, sous la dernière bulle de Lucky
 etape = st.session_state.etape
@@ -414,6 +453,6 @@ if etape in ("usage", "precisions"):
 if recherche:
     # Lucky réfléchit pendant que le programme cherche la meilleure config
     with bulle_lucky("attente", "reflechit"):
-        with st.spinner("Je compare les configurations compatibles…"):
+        with st.spinner("Je compare les configurations… ça prend environ 15 secondes"):
             chercher()
-    st.rerun()
+    st.rerun()  # nouvelle page : la saisie est débloquée et les messages en attente sont lus

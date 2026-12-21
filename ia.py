@@ -324,6 +324,9 @@ def nombres_cites(texte):
     return set(re.findall(r"\d+", t))
 
 
+# Lucky parle à la première personne : « Lucky a choisi… » est refusé
+LUCKY_A_LA_TROISIEME_PERSONNE = re.compile(r"\blucky\b", re.IGNORECASE)
+
 MONTANT_EN_EUROS = re.compile(r"\d[\d \u202f\xa0]*\s*(?:€|euros?\b)", re.IGNORECASE)
 
 
@@ -352,7 +355,8 @@ def verifier_explication(texte, raisons, config, points):
 
     Refusé si : vide, plus de 3 phrases ou de 60 mots, un chiffre ou un nom de
     composant absent des raisons, un montant en euros alors que les raisons n'en
-    contiennent aucun, une promesse de performance, du vouvoiement,
+    contiennent aucun, une promesse de performance, du vouvoiement, « Lucky » à la
+    troisième personne,
     « sans compromis » (avec des points À savoir) ou une carte graphique inventée.
     """
     secours = explication_de_secours(raisons)
@@ -369,6 +373,8 @@ def verifier_explication(texte, raisons, config, points):
     if montants_en_euros(t) and not montants_en_euros(secours):
         return secours
     if PROMESSE_PERFORMANCE.search(t) or VOUVOIEMENT.search(t):
+        return secours
+    if LUCKY_A_LA_TROISIEME_PERSONNE.search(t):
         return secours
     if retirer_sans_compromis(t, points) != t or retirer_cartes_inventees(t, config) != t:
         return secours
@@ -394,8 +400,9 @@ def rediger_explication(budget, profil, config, contraintes=None):
         "5) ne parle pas du budget restant et n'écris aucun montant en euros ;\n"
         "6) garde seulement 3 ou 4 raisons, les plus importantes pour son usage, et laisse "
         "les autres de côté ;\n"
-        "7) c'est Lucky qui a fait le choix : n'écris pas « tu as choisi », parle de "
-        "« cette config » ou de « ta config » ;\n"
+        "7) tu es Lucky et tu parles en ton nom, à la première personne : « je t'ai "
+        "choisi », « j'ai privilégié », « je t'ai mis ». N'écris jamais « Lucky » ni "
+        "« tu as choisi » ;\n"
         "8) réponds uniquement par le texte, sans titre ni liste."
     )
     if points:

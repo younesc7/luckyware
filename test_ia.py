@@ -413,3 +413,16 @@ def test_explication_sans_montant_gardee():
 def test_montants_en_euros():
     assert montants_en_euros("Il te reste 75 € et 1 200 euros.") == ["75 €", "1 200 euros"]
     assert montants_en_euros("Ta carte prend 40 % du prix.") == []
+
+
+# --- Lucky parle à la première personne ---
+
+def test_lucky_a_la_troisieme_personne_refuse():
+    texte = f"Lucky a choisi ta RTX 5060 Ti, qui prend {PART} % du prix."
+    assert verifier_explication(texte, RAISONS_IA, GAMING, []) == SECOURS_IA
+
+
+def test_premiere_personne_acceptee():
+    texte = (f"Je t'ai mis une RTX 5060 Ti, qui prend {PART} % du prix : en jeu, c'est la pièce "
+             "qui compte le plus. J'ai ajouté 32 Go de RAM pour que tu sois à l'aise.")
+    assert verifier_explication(texte, RAISONS_IA, GAMING, []) == texte

@@ -3,11 +3,13 @@ import json
 import ollama
 
 from catalogue import charger_catalogue
-from generateur import meilleures_configs
+from generateur import meilleures_configs, budget_minimum
 from regles import prix_total
 
 MODELE = "qwen3.5:9b"
 CATALOGUE = charger_catalogue()
+# Calculé une seule fois au démarrage, à partir du catalogue (None si aucun PC possible)
+BUDGET_MINIMUM = budget_minimum(CATALOGUE)
 
 
 def decrire_composant(c):
@@ -108,10 +110,20 @@ def expliquer(budget, profil, precisions, config):
     return reponse["message"]["content"]
 
 
+def message_budget_insuffisant():
+    """Message quand aucune config n'entre dans le budget : donne le minimum calculé."""
+    if BUDGET_MINIMUM is None:
+        return "Le catalogue ne permet de monter aucun PC complet pour le moment."
+    return (
+        f"Avec ce catalogue, il faut au moins {BUDGET_MINIMUM} € pour un PC complet. "
+        "Veux-tu essayer avec ce budget ?"
+    )
+
+
 def proposer(budget, profil, precisions=""):
     candidates = meilleures_configs(CATALOGUE, budget, profil, nombre=4)
     if not candidates:
-        return None, "Aucune configuration possible avec ce budget."
+        return None, message_budget_insuffisant()
     config = choisir(budget, profil, precisions, candidates)
     return config, expliquer(budget, profil, precisions, config)
 

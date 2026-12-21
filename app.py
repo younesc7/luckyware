@@ -7,7 +7,7 @@ import streamlit as st
 from ia import (proposer, points_attention, message_budget_insuffisant, BUDGET_MINIMUM,
                 BUDGET_MINIMUM_SANS_CARTE,
                 extraire_contraintes, decrire_contraintes, minimum_pour)
-from regles import prix_total
+from regles import prix_total, est_gpu_integree
 
 ASSETS = Path(__file__).parent / "assets"
 FAVICON = str(ASSETS / "lucky-favicon.svg")
@@ -360,7 +360,7 @@ def chercher():
                  f"**{NOMS_PROFILS[s.profil]}** :",
         "config": config,
         "explication": explication,
-        "points": points_attention(config),
+        "points": points_attention(config, s.profil),
     })
     s.humeur = "content"
 
@@ -412,7 +412,9 @@ def afficher_message(i, msg, humeur=None):
         if "config" in msg:
             config = msg["config"]
             st.table([
-                {"Catégorie": LIBELLES[cat], "Composant": f"{c['marque']} {c['modele']}",
+                {"Catégorie": LIBELLES[cat],
+                 "Composant": "Intégrée au processeur" if est_gpu_integree(c)
+                 else f"{c['marque']} {c['modele']}",
                  "Prix (€)": c["prix_eur"]}
                 for cat, c in config.items()
             ])

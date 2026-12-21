@@ -8,7 +8,7 @@ from catalogue import charger_catalogue
 from generateur import (
     meilleures_configs, budget_minimum, filtrer_catalogue, gpu_integree_permise,
 )
-from regles import prix_total
+from regles import prix_total, est_gpu_integree
 
 MODELE = "qwen3.5:9b"
 CATALOGUE = charger_catalogue()
@@ -34,6 +34,8 @@ DESCRIPTIONS_USAGE = {
 
 
 def decrire_composant(c):
+    if est_gpu_integree(c):
+        return "aucune carte graphique : puce graphique intégrée au processeur (0 €)"
     details = ", ".join(
         f"{cle}={val}"
         for cle, val in c.items()
@@ -82,8 +84,22 @@ def choisir(budget, profil, precisions, candidates):
 PLATEFORMES_FIN_DE_VIE = ("AM4", "LGA1700")
 
 
-def points_attention(config):
+USAGES_EXIGEANTS = ("gaming", "creation", "polyvalent")
+
+
+def points_attention(config, profil=None):
+    """Points « À savoir » calculés par le code (pas par l'IA)."""
     points = []
+    if est_gpu_integree(config["gpu"]):
+        points.append(
+            "Pas de carte graphique : la puce intégrée au processeur suffit pour la "
+            "bureautique et les vidéos, mais pas pour les jeux récents."
+        )
+    if profil in USAGES_EXIGEANTS and config["cpu"]["coeurs"] <= 4:
+        points.append(
+            "Processeur d'entrée de gamme : suffisant pour débuter, limitant dans "
+            "les jeux et le montage récents."
+        )
     ram = config["ram"]
     carte = config["carte_mere"]
     if ram["capacite_go"] < 32:
@@ -127,8 +143,33 @@ def retirer_sans_compromis(texte, points):
     return " ".join(gardees) if gardees else EXPLICATION_PAR_DEFAUT
 
 
+# Modèles de cartes graphiques : interdits dans l'explication d'un PC sans carte
+CARTE_GRAPHIQUE_CITEE = re.compile(r"\b(?:rtx|gtx|geforce|radeon|rx\s*\d{3,4})\b", re.IGNORECASE)
+EXPLICATION_SANS_CARTE = (
+    "Pas de carte graphique ici : la puce intégrée au processeur suffit pour ton usage. "
+    "Ton PC coûte moins cher, reste plus silencieux et consomme moins d'électricité."
+)
+
+
+def retirer_cartes_inventees(texte, config):
+    """PC sans carte graphique : retire les phrases qui citent une carte (RTX, Radeon…).
+
+    Garde-fou du code : l'IA ne doit pas inventer de carte graphique ni de
+    performances. Si tout est retiré, on met une phrase simple.
+    """
+    if not est_gpu_integree(config["gpu"]):
+        return texte
+    phrases = re.split(r"(?<=[.!?…])\s+", texte.strip())
+    gardees = [phrase for phrase in phrases if not CARTE_GRAPHIQUE_CITEE.search(phrase)]
+    if len(gardees) == len(phrases):
+        return texte
+    return " ".join(gardees) if gardees else EXPLICATION_SANS_CARTE
+
+
 def expliquer(budget, profil, precisions, config):
-    points = points_attention(config)
+    points = points_attention(config, profil)
+    sans_carte = est_gpu_integree(config["gpu"])
+    pieces = "le processeur" if sans_carte else "le processeur et la carte graphique"
     lignes = "\n".join(
         f"- {cat} : {decrire_composant(c)}" for cat, c in config.items()
     )
@@ -142,7 +183,7 @@ def expliquer(budget, profil, precisions, config):
         "directement à lui et en le tutoyant (« ton budget », « tu pourras »). "
         "Règles strictes :\n"
         "1) n'énumère pas toute la liste : explique en 2 ou 3 phrases pourquoi "
-        "le processeur et la carte graphique conviennent à son usage, en "
+        f"{pieces} conviennent à son usage, en "
         "t'appuyant sur les caractéristiques listées entre crochets ;\n"
         "2) cite les composants avec leur nom exact et n'invente ni "
         "caractéristique ni problème ;\n"
@@ -158,13 +199,21 @@ def expliquer(budget, profil, precisions, config):
             "jamais « sans compromis », « aucun compromis » ni rien d'équivalent ; "
             "présente-la plutôt comme le meilleur compromis pour ce budget."
         )
+    if sans_carte:
+        prompt += (
+            "\n7) il n'y a PAS de carte graphique : l'affichage passe par la puce "
+            "intégrée au processeur. Présente-le comme un avantage (prix plus bas, "
+            "PC plus silencieux, consomme moins d'électricité). N'invente aucune "
+            "performance graphique et ne cite aucun modèle de carte graphique."
+        )
     reponse = ollama.chat(
         model=MODELE,
         messages=[{"role": "user", "content": prompt}],
         think=False,
         options={"num_ctx": 4096, "temperature": 0.3},
     )
-    return retirer_sans_compromis(reponse["message"]["content"], points)
+    texte = retirer_sans_compromis(reponse["message"]["content"], points)
+    return retirer_cartes_inventees(texte, config)
 
 
 # ---------------------------------------------------------------------------

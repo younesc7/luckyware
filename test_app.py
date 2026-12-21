@@ -144,3 +144,15 @@ def test_phrases_comprises_comme_polyvalent(appli, texte):
     ecrire(appli, "1200 €")
     ecrire(appli, texte)
     assert appli.session_state["profil"] == "polyvalent"
+
+
+# --- Affichage d'un PC sans carte graphique ---
+
+def test_bureautique_affiche_la_puce_integree(appli):
+    ecrire(appli, "600 €")
+    ecrire(appli, "Bureautique")
+    ecrire(appli, "non")
+    tableau = appli.table[-1].value
+    ligne = tableau[tableau["Catégorie"] == "Carte graphique"].iloc[0]
+    assert ligne["Composant"] == "Intégrée au processeur"
+    assert ligne["Prix (€)"] == 0

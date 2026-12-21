@@ -144,3 +144,62 @@ def test_message_d_echec_donne_le_minimum_de_l_usage():
     config, message = proposer(BUDGET_MINIMUM - 1, "gaming", contraintes={})
     assert message.startswith("Pour du gaming")
     assert f"au moins {BUDGET_MINIMUM} €" in message
+
+
+# --- PC sans carte graphique et processeur d'entrée de gamme ---
+from catalogue import charger_catalogue, trouver
+from regles import GPU_INTEGREE
+from ia import points_attention, decrire_composant, retirer_cartes_inventees, EXPLICATION_SANS_CARTE
+
+_CAT = charger_catalogue()
+
+
+def _config(cpu, gpu):
+    ids = {"cpu": cpu, "carte_mere": "cm14", "ram": "ram02", "alimentation": "psu01",
+           "boitier": "box06", "stockage": "sto01", "refroidissement": "ref01"}
+    config = {cat: trouver(_CAT, cat, i) for cat, i in ids.items()}
+    config["gpu"] = GPU_INTEGREE if gpu is None else trouver(_CAT, "gpu", gpu)
+    return config
+
+
+ENTREE_DE_GAMME = ("Processeur d'entrée de gamme : suffisant pour débuter, limitant dans "
+                   "les jeux et le montage récents.")
+
+
+def test_point_processeur_4_coeurs_pour_les_usages_exigeants():
+    config = _config("cpu14", "gpu07")  # Core i3-12100 : 4 cœurs
+    for profil in ("gaming", "creation", "polyvalent"):
+        assert ENTREE_DE_GAMME in points_attention(config, profil)
+
+
+def test_pas_de_point_4_coeurs_en_bureautique_ni_avec_6_coeurs():
+    assert ENTREE_DE_GAMME not in points_attention(_config("cpu14", None), "bureautique")
+    assert ENTREE_DE_GAMME not in points_attention(_config("cpu15", "gpu07"), "gaming")
+    assert ENTREE_DE_GAMME not in points_attention(_config("cpu14", "gpu07"))
+
+
+def test_point_pas_de_carte_graphique():
+    points = points_attention(_config("cpu14", None), "bureautique")
+    assert any(p.startswith("Pas de carte graphique") for p in points)
+    assert not any(p.startswith("Pas de carte graphique")
+                   for p in points_attention(_config("cpu14", "gpu07"), "gaming"))
+
+
+def test_decrire_la_puce_integree_pour_l_ia():
+    assert "intégrée au processeur (0 €)" in decrire_composant(GPU_INTEGREE)
+
+
+def test_retire_les_cartes_inventees_sans_carte_graphique():
+    texte = "Le Core i3-12100 suffit pour tes mails. La RTX 4060 gère tes vidéos. Il est silencieux."
+    assert retirer_cartes_inventees(texte, _config("cpu14", None)) == \
+        "Le Core i3-12100 suffit pour tes mails. Il est silencieux."
+
+
+def test_garde_les_cartes_quand_il_y_en_a_une():
+    texte = "La RX 7600 gère bien le 1080p."
+    assert retirer_cartes_inventees(texte, _config("cpu14", "gpu07")) == texte
+
+
+def test_phrase_par_defaut_si_tout_parle_de_carte():
+    texte = "Une Radeon intégrée très puissante ! Comme une GTX 1650."
+    assert retirer_cartes_inventees(texte, _config("cpu14", None)) == EXPLICATION_SANS_CARTE

@@ -4,6 +4,8 @@ from regles import (
     verifier_socket,
     verifier_ram,
     verifier_alimentation,
+    GPU_INTEGREE,
+    est_gpu_integree,
 )
 
 PROFILS = {
@@ -11,6 +13,19 @@ PROFILS = {
     "creation": {"cpu": 0.50, "gpu": 0.30, "ram": 0.20, "prix": 0.05},
     "bureautique": {"cpu": 0.30, "gpu": 0.05, "ram": 0.10, "prix": 0.55},
 }
+
+
+# Usages pour lesquels un PC sans carte graphique (puce intégrée) a du sens
+PROFILS_GPU_FACULTATIVE = ("bureautique",)
+
+
+def gpu_integree_permise(profil, contraintes=None):
+    """Peut-on proposer un PC sans carte graphique ?
+
+    Oui pour la bureautique, sauf si l'utilisateur a demandé une marque de
+    carte graphique (Nvidia, AMD) : il veut alors une vraie carte.
+    """
+    return profil in PROFILS_GPU_FACULTATIVE and not (contraintes or {}).get("marque_gpu")
 
 
 def completer(catalogue, base, budget):
@@ -25,7 +40,13 @@ def completer(catalogue, base, budget):
     return meilleure
 
 
-def generer_configs(catalogue, budget):
+def generer_configs(catalogue, budget, gpu_integree=False):
+    """Toutes les configs valides dans le budget.
+
+    gpu_integree=True ajoute la possibilité « pas de carte graphique » (puce
+    intégrée au processeur). Par défaut, chaque config a une vraie carte.
+    """
+    gpus = list(catalogue["gpu"]) + ([GPU_INTEGREE] if gpu_integree else [])
     stockage = min(
         (
             s
@@ -42,7 +63,9 @@ def generer_configs(catalogue, budget):
             for ram in catalogue["ram"]:
                 if verifier_ram({"cpu": cpu, "carte_mere": carte, "ram": ram}):
                     continue
-                for gpu in catalogue["gpu"]:
+                for gpu in gpus:
+                    if est_gpu_integree(gpu) and cpu["igpu"] != "oui":
+                        continue
                     for alim in catalogue["alimentation"]:
                         if verifier_alimentation(
                             {"cpu": cpu, "gpu": gpu, "alimentation": alim}
@@ -85,13 +108,14 @@ def filtrer_catalogue(catalogue, contraintes):
     return filtre
 
 
-def budget_minimum(catalogue):
+def budget_minimum(catalogue, gpu_integree=False):
     """Prix de la config valide la moins chère du catalogue (None s'il n'y en a aucune).
 
     On demande à generer_configs toutes les configs valides, sans limite de
     budget (budget infini), puis on garde le plus petit prix total.
+    gpu_integree=True compte aussi les PC sans carte graphique (bureautique).
     """
-    configs = generer_configs(catalogue, float("inf"))
+    configs = generer_configs(catalogue, float("inf"), gpu_integree)
     if not configs:
         return None
     return min(prix_total(config) for config in configs)
@@ -109,8 +133,14 @@ def score(config, profil, budget):
     )
 
 
-def meilleures_configs(catalogue, budget, profil, nombre=5):
-    configs = generer_configs(catalogue, budget)
+def meilleures_configs(catalogue, budget, profil, nombre=5, gpu_integree=None):
+    """Les meilleures configs pour l'usage, variées (plateformes, processeur + carte).
+
+    gpu_integree : None = selon l'usage (oui pour la bureautique).
+    """
+    if gpu_integree is None:
+        gpu_integree = gpu_integree_permise(profil)
+    configs = generer_configs(catalogue, budget, gpu_integree)
     configs.sort(key=lambda c: score(c, profil, budget), reverse=True)
     choisies = []
     plateformes_vues = set()

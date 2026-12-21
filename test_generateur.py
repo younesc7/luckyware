@@ -125,3 +125,59 @@ def test_minimum_avec_contrainte_au_moins_egal_au_minimum_general():
     assert nvidia is not None
     assert nvidia >= MINIMUM
     assert len(generer_configs(filtrer_catalogue(CATALOGUE, {"marque_gpu": "Nvidia"}), nvidia)) > 0
+
+
+# --- PC sans carte graphique (puce intégrée) ---
+from generateur import gpu_integree_permise
+from regles import est_gpu_integree
+
+
+def test_par_defaut_chaque_config_a_une_vraie_carte_graphique():
+    assert not any(est_gpu_integree(c["gpu"]) for c in generer_configs(CATALOGUE, 1000))
+
+
+def test_configs_sans_carte_graphique_valides_et_avec_puce_integree():
+    configs = [c for c in generer_configs(CATALOGUE, 800, gpu_integree=True)
+               if est_gpu_integree(c["gpu"])]
+    assert len(configs) > 0
+    for config in configs:
+        assert config["cpu"]["igpu"] == "oui"
+        assert valider_config(config, 800) == []
+
+
+def test_bureautique_propose_des_configs_sans_carte_graphique():
+    resultats = meilleures_configs(CATALOGUE, 800, "bureautique")
+    assert any(est_gpu_integree(c["gpu"]) for c in resultats)
+    assert all(valider_config(c, 800) == [] for c in resultats)
+
+
+def test_gaming_et_creation_ont_toujours_une_carte_graphique():
+    for profil in ("gaming", "creation"):
+        for budget in (MINIMUM, 1200, 3000):
+            for config in meilleures_configs(CATALOGUE, budget, profil):
+                assert not est_gpu_integree(config["gpu"]), (profil, budget)
+
+
+def test_gpu_integree_permise():
+    assert gpu_integree_permise("bureautique")
+    assert gpu_integree_permise("bureautique", {"ram_min_go": 16})
+    assert not gpu_integree_permise("bureautique", {"marque_gpu": "Nvidia"})
+    assert not gpu_integree_permise("gaming")
+    assert not gpu_integree_permise("creation")
+
+
+def test_bureautique_avec_marque_demandee_a_une_vraie_carte():
+    contraintes = {"marque_gpu": "Nvidia"}
+    resultats = meilleures_configs(
+        filtrer_catalogue(CATALOGUE, contraintes), 1000, "bureautique",
+        gpu_integree=gpu_integree_permise("bureautique", contraintes),
+    )
+    assert len(resultats) > 0
+    assert all(c["gpu"]["fabricant"] == "Nvidia" for c in resultats)
+
+
+def test_minimum_sans_carte_graphique_plus_bas():
+    sans_carte = budget_minimum(CATALOGUE, gpu_integree=True)
+    assert sans_carte < MINIMUM
+    configs = generer_configs(CATALOGUE, sans_carte, gpu_integree=True)
+    assert any(prix_total(c) == sans_carte and valider_config(c) == [] for c in configs)

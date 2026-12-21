@@ -106,3 +106,25 @@ def test_budget_trop_juste_pour_les_criteres_propose_le_minimum_avec_criteres(ap
     assert f"au moins {minimum} €" in textes_de_lucky(appli)[-1]
     boutons = [b.label.replace("\u202f", "") for b in appli.button]
     assert f"Essayer avec {minimum} €" in boutons
+
+
+# --- Budget minimum selon l'usage ---
+
+def boutons_essayer(at):
+    return [b.label.replace("\u202f", "") for b in at.button if b.label.startswith("Essayer")]
+
+
+def test_budget_trop_bas_sans_usage_donne_les_deux_minimums(appli):
+    ecrire(appli, f"{ia.BUDGET_MINIMUM_SANS_CARTE - 1} €")
+    dernier = textes_de_lucky(appli)[-1].replace("\u202f", "")
+    assert f"{ia.BUDGET_MINIMUM_SANS_CARTE} €" in dernier
+    assert f"{ia.BUDGET_MINIMUM} €" in dernier
+    assert boutons_essayer(appli) == [f"Essayer avec {ia.BUDGET_MINIMUM_SANS_CARTE} €"]
+
+
+def test_budget_trop_bas_pour_le_gaming_donne_le_minimum_gaming(appli):
+    jusqu_aux_precisions(appli)
+    ecrire(appli, "non")
+    ecrire(appli, f"et avec {ia.BUDGET_MINIMUM_SANS_CARTE - 1} € ?")
+    assert f"au moins {ia.BUDGET_MINIMUM} €" in textes_de_lucky(appli)[-1]
+    assert boutons_essayer(appli) == [f"Essayer avec {ia.BUDGET_MINIMUM} €"]

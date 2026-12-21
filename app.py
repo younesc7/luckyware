@@ -5,6 +5,7 @@ from pathlib import Path
 import streamlit as st
 
 from ia import (proposer, points_attention, message_budget_insuffisant, BUDGET_MINIMUM,
+                BUDGET_MINIMUM_SANS_CARTE,
                 extraire_contraintes, decrire_contraintes, minimum_pour)
 from regles import prix_total
 
@@ -14,7 +15,8 @@ LUCKY_ANIME = (ASSETS / "lucky-anime.svg").read_text(encoding="utf-8")
 
 # Le minimum n'est pas écrit à la main : il est calculé à partir du catalogue
 # (prix de la config valide la moins chère). None si aucun PC n'est possible.
-BUDGET_MIN, BUDGET_MAX = BUDGET_MINIMUM, 5000
+# Le seuil de départ est le plus bas : un PC de bureautique sans carte graphique.
+BUDGET_MIN, BUDGET_MAX = BUDGET_MINIMUM_SANS_CARTE, 5000
 
 PROFILS = {
     "Gaming": "gaming",
@@ -251,7 +253,15 @@ def traiter(texte):
 
     if budget is not None:
         if budget < BUDGET_MIN:
-            dire(message_budget_insuffisant(), "oups", budget_conseille=BUDGET_MIN)
+            if s.profil:  # usage déjà connu : on donne le minimum de cet usage
+                dire(message_budget_insuffisant(profil=s.profil), "oups",
+                     budget_conseille=minimum_pour(profil=s.profil))
+            else:
+                dire(f"Avec ce catalogue, il faut au moins **{euros(BUDGET_MIN)}** pour un PC "
+                     "complet (en bureautique, sans carte graphique), et "
+                     f"**{euros(BUDGET_MINIMUM)}** avec une carte graphique (jeu, montage…). "
+                     f"Veux-tu essayer avec {euros(BUDGET_MIN)} ?", "oups",
+                     budget_conseille=BUDGET_MIN)
             return
         if budget > BUDGET_MAX:
             dire(f"Waouh, {budget} € ! Mon catalogue s'arrête à **{BUDGET_MAX} €**, je pars "
@@ -333,7 +343,7 @@ def chercher():
         return
     s.etape = "fini"
     if config is None:
-        minimum = minimum_pour(contraintes)
+        minimum = minimum_pour(contraintes, s.profil)
         conseil = minimum if minimum is not None and minimum > s.budget else None
         dire(explication, "oups", budget_conseille=conseil)
         return

@@ -5,13 +5,25 @@ from functools import lru_cache
 import ollama
 
 from catalogue import charger_catalogue
-from generateur import meilleures_configs, budget_minimum, filtrer_catalogue
+from generateur import (
+    meilleures_configs, budget_minimum, filtrer_catalogue, gpu_integree_permise,
+)
 from regles import prix_total
 
 MODELE = "qwen3.5:9b"
 CATALOGUE = charger_catalogue()
 # Calculé une seule fois au démarrage, à partir du catalogue (None si aucun PC possible)
-BUDGET_MINIMUM = budget_minimum(CATALOGUE)
+BUDGET_MINIMUM = budget_minimum(CATALOGUE)  # PC avec carte graphique (tous les usages)
+# PC sans carte graphique (bureautique) : c'est le minimum le plus bas du catalogue
+BUDGET_MINIMUM_SANS_CARTE = budget_minimum(CATALOGUE, gpu_integree=True)
+
+# Pour les messages : « Pour du gaming, il faut au moins… »
+USAGES = {
+    "gaming": "du gaming",
+    "creation": "de la création / du montage",
+    "bureautique": "de la bureautique",
+    "polyvalent": "un usage polyvalent",
+}
 
 
 def decrire_composant(c):
@@ -236,28 +248,41 @@ def decrire_contraintes(contraintes):
 
 
 @lru_cache(maxsize=32)
-def _minimum_filtre(contraintes_triees):
-    return budget_minimum(filtrer_catalogue(CATALOGUE, dict(contraintes_triees)))
+def _minimum_filtre(contraintes_triees, gpu_integree):
+    return budget_minimum(filtrer_catalogue(CATALOGUE, dict(contraintes_triees)), gpu_integree)
 
 
-def minimum_pour(contraintes=None):
-    """Budget minimum d'un PC complet qui respecte les contraintes (None si impossible)."""
+def minimum_pour(contraintes=None, profil=None):
+    """Budget minimum d'un PC complet pour cet usage et ces contraintes (None si impossible).
+
+    Le minimum dépend de l'usage : en bureautique, un PC sans carte graphique
+    est possible, donc moins cher. Sans usage précisé : PC avec carte graphique.
+    """
+    gpu_integree = profil is not None and gpu_integree_permise(profil, contraintes)
     if not contraintes:
-        return BUDGET_MINIMUM
-    return _minimum_filtre(tuple(sorted(contraintes.items())))
+        return BUDGET_MINIMUM_SANS_CARTE if gpu_integree else BUDGET_MINIMUM
+    return _minimum_filtre(tuple(sorted(contraintes.items())), gpu_integree)
 
 
-def message_budget_insuffisant(contraintes=None):
+def message_budget_insuffisant(contraintes=None, profil=None):
     """Message quand aucune config n'entre dans le budget : donne le minimum calculé."""
-    if contraintes:
+    if contraintes or profil in USAGES:
+        minimum = minimum_pour(contraintes, profil)
         criteres = decrire_contraintes(contraintes)
-        minimum = minimum_pour(contraintes)
-        if minimum is None:
+        if contraintes and minimum is None:
             return (f"Aucun PC du catalogue ne peut respecter tes critères ({criteres}). "
                     "Essaie d'en retirer un ?")
+        if profil in USAGES:
+            debut = f"Pour {USAGES[profil]}"
+            if contraintes:
+                debut += f" avec tes critères ({criteres})"
+        else:
+            debut = f"Avec tes critères ({criteres})"
+        if minimum is None:
+            return "Le catalogue ne permet de monter aucun PC complet pour le moment."
         return (
-            f"Avec tes critères ({criteres}), il faut au moins {minimum} € pour un PC "
-            "complet. Veux-tu essayer avec ce budget ?"
+            f"{debut}, il faut au moins {minimum} € pour un PC complet. "
+            "Veux-tu essayer avec ce budget ?"
         )
     if BUDGET_MINIMUM is None:
         return "Le catalogue ne permet de monter aucun PC complet pour le moment."
@@ -275,9 +300,12 @@ def proposer(budget, profil, precisions="", contraintes=None):
     if contraintes is None:
         contraintes = extraire_contraintes(precisions)
     catalogue = filtrer_catalogue(CATALOGUE, contraintes)
-    candidates = meilleures_configs(catalogue, budget, profil, nombre=4)
+    candidates = meilleures_configs(
+        catalogue, budget, profil, nombre=4,
+        gpu_integree=gpu_integree_permise(profil, contraintes),
+    )
     if not candidates:
-        return None, message_budget_insuffisant(contraintes)
+        return None, message_budget_insuffisant(contraintes, profil)
     config = choisir(budget, profil, precisions, candidates)
     return config, expliquer(budget, profil, precisions, config)
 

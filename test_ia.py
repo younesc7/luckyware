@@ -113,3 +113,34 @@ def test_garde_le_texte_s_il_n_y_a_rien_a_retirer():
 def test_phrase_par_defaut_si_tout_est_retire():
     texte = "Une config sans compromis ! Zéro compromis sur le jeu."
     assert retirer_sans_compromis(texte, POINTS) == EXPLICATION_PAR_DEFAUT
+
+
+# --- Budget minimum selon l'usage ---
+from ia import BUDGET_MINIMUM_SANS_CARTE
+
+
+def test_minimum_bureautique_inferieur_au_minimum_gaming():
+    assert minimum_pour(profil="bureautique") < minimum_pour(profil="gaming")
+
+
+def test_minimum_par_usage():
+    assert minimum_pour(profil="bureautique") == BUDGET_MINIMUM_SANS_CARTE
+    for profil in ("gaming", "creation"):
+        assert minimum_pour(profil=profil) == BUDGET_MINIMUM
+
+
+def test_bureautique_avec_marque_de_carte_a_le_minimum_avec_carte():
+    nvidia = {"marque_gpu": "Nvidia"}
+    assert minimum_pour(nvidia, "bureautique") == minimum_pour(nvidia, "gaming")
+
+
+def test_message_d_echec_donne_le_minimum_de_l_usage():
+    minimum = minimum_pour(profil="bureautique")
+    config, message = proposer(minimum - 1, "bureautique", contraintes={})
+    assert config is None
+    assert message.startswith("Pour de la bureautique")
+    assert f"au moins {minimum} €" in message
+
+    config, message = proposer(BUDGET_MINIMUM - 1, "gaming", contraintes={})
+    assert message.startswith("Pour du gaming")
+    assert f"au moins {BUDGET_MINIMUM} €" in message

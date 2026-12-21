@@ -64,6 +64,27 @@ def generer_configs(catalogue, budget):
     return configs
 
 
+def filtrer_catalogue(catalogue, contraintes):
+    """Copie du catalogue sans les composants qui ne respectent pas les contraintes.
+
+    contraintes est un dict qui peut contenir :
+      - marque_gpu : "Nvidia" ou "AMD" (fabricant de la puce graphique)
+      - marque_cpu : "Intel" ou "AMD"
+      - ram_min_go : quantité de RAM minimum, en Go
+    Une contrainte absente ou à None ne retire rien. Le catalogue d'origine
+    n'est pas modifié.
+    """
+    contraintes = contraintes or {}
+    filtre = dict(catalogue)
+    if contraintes.get("marque_gpu"):
+        filtre["gpu"] = [g for g in catalogue["gpu"] if g["fabricant"] == contraintes["marque_gpu"]]
+    if contraintes.get("marque_cpu"):
+        filtre["cpu"] = [c for c in catalogue["cpu"] if c["marque"] == contraintes["marque_cpu"]]
+    if contraintes.get("ram_min_go"):
+        filtre["ram"] = [r for r in catalogue["ram"] if r["capacite_go"] >= contraintes["ram_min_go"]]
+    return filtre
+
+
 def budget_minimum(catalogue):
     """Prix de la config valide la moins chère du catalogue (None s'il n'y en a aucune).
 

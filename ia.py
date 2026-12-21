@@ -362,19 +362,22 @@ def rediger_explication(budget, profil, config, contraintes=None):
     prompt = (
         "Voici les raisons du choix d'une configuration PC, calculées par un programme :\n"
         f"{liste}\n\n"
-        "Reformule ces raisons pour l'utilisateur en 2 ou 3 phrases, 60 mots maximum, "
-        "en le tutoyant. Règles strictes :\n"
+        "Reformule ces raisons pour l'utilisateur en 2 ou 3 phrases courtes, 50 mots "
+        "maximum, en le tutoyant. Règles strictes :\n"
         "1) utilise uniquement ces raisons : n'ajoute aucun fait, aucun chiffre et aucun "
         "composant ;\n"
         "2) recopie les chiffres et les noms exactement comme ils sont écrits ;\n"
         "3) ne promets aucune performance (« ultra », « tous les jeux », « fluide », « 4K », "
         "images par seconde…) ;\n"
         "4) tutoie : « tu », « ton », « tes », jamais « vous » ni « votre » ;\n"
-        "5) tu peux laisser de côté les raisons les moins importantes ;\n"
-        "6) réponds uniquement par le texte, sans titre ni liste."
+        "5) garde seulement 3 ou 4 raisons, les plus importantes pour son usage, et laisse "
+        "les autres de côté ;\n"
+        "6) c'est Lucky qui a fait le choix : n'écris pas « tu as choisi », parle de "
+        "« cette config » ou de « ta config » ;\n"
+        "7) réponds uniquement par le texte, sans titre ni liste."
     )
     if points:
-        prompt += ("\n7) n'écris jamais « sans compromis », « sans défaut », « aucun "
+        prompt += ("\n8) n'écris jamais « sans compromis », « sans défaut », « aucun "
                    "problème » ni rien d'équivalent.")
     reponse = ollama.chat(
         model=MODELE,

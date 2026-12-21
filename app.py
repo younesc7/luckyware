@@ -153,8 +153,9 @@ STYLE = """
   border-top: 1px dashed #DCCFB4; padding-top: 6px; gap: 0.2rem;
 }
 [class*="st-key-en-bref"] p, [class*="st-key-en-bref"] li {
-  font-size: 0.85rem; line-height: 1.45; color: #7A6650; margin-bottom: 0;
+  font-size: 0.85rem; line-height: 1.45; color: #7A6650;
 }
+[class*="st-key-en-bref"] li { margin-bottom: 0.1rem; }
 [class*="st-key-en-bref"] strong { color: #6B5842; }
 /* Points d'attention : petite étiquette papier jaune (couleurs fournies par le thème) */
 .stApp [data-testid="stAlert"] > div {

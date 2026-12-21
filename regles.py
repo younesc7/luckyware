@@ -54,12 +54,16 @@ def verifier_ram(config):
 CONSO_AUTRES_W = 100
 MARGE_ALIM = 1.2
 
+def consommation_estimee(config):
+    """Consommation estimée en watts : processeur + carte graphique + le reste (100 W)."""
+    return config["cpu"]["tdp_w"] + config["gpu"]["tdp_w"] + CONSO_AUTRES_W
+
+
 def verifier_alimentation(config):
     erreurs = []
-    cpu = config["cpu"]
     gpu = config["gpu"]
     alim = config["alimentation"]
-    conso = cpu["tdp_w"] + gpu["tdp_w"] + CONSO_AUTRES_W
+    conso = consommation_estimee(config)
     minimum = conso * MARGE_ALIM
     if alim["puissance_w"] < minimum:
         erreurs.append(

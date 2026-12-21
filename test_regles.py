@@ -289,3 +289,17 @@ def test_config_complete_k_sur_h610_invalide():
     erreurs = valider_config(config_complete(ids))
     assert len(erreurs) == 1
     assert "chipset B ou Z" in erreurs[0]
+
+
+# --- Consommation estimée ---
+from regles import consommation_estimee, CONSO_AUTRES_W
+
+
+def test_consommation_estimee():
+    config = faire_config_alim("cpu03", "gpu04", "psu03")  # 65 W + 220 W + 100 W
+    assert consommation_estimee(config) == 65 + 220 + CONSO_AUTRES_W
+
+
+def test_consommation_estimee_sans_carte_graphique():
+    config = config_sans_carte_graphique()  # i3-12100 : 60 W
+    assert consommation_estimee(config) == 60 + CONSO_AUTRES_W

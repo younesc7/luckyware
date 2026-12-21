@@ -8,6 +8,7 @@ from ia import (proposer, points_attention, message_budget_insuffisant, BUDGET_M
                 BUDGET_MINIMUM_SANS_CARTE,
                 extraire_contraintes, decrire_contraintes, minimum_pour, en_bref)
 from regles import prix_total, est_gpu_integree
+from catalogue import mention_prix, prix_anciens
 
 ASSETS = Path(__file__).parent / "assets"
 FAVICON = str(ASSETS / "lucky-favicon.svg")
@@ -415,6 +416,20 @@ def bulle_moi(cle, texte):
         st.markdown(texte)
 
 
+def ligne_du_tableau(categorie, composant):
+    """Une ligne du tableau : composant, prix, boutique et lien (s'il y a une offre)."""
+    offre = composant.get("offre")
+    return {
+        "Catégorie": LIBELLES[categorie],
+        "Composant": "Intégrée au processeur" if est_gpu_integree(composant)
+        else f"{composant['marque']} {composant['modele']}",
+        "Prix (€)": composant["prix_eur"],
+        "Boutique": offre["boutique"] if offre else "—",
+        # Lien Markdown : Streamlit l'ouvre dans un nouvel onglet
+        "Lien": f"[Voir sur {offre['boutique']}]({offre['url']})" if offre else "—",
+    }
+
+
 def afficher_message(i, msg, humeur=None):
     if msg["role"] == "user":
         bulle_moi(i, msg["texte"])
@@ -427,15 +442,14 @@ def afficher_message(i, msg, humeur=None):
             if msg.get("explication"):
                 st.markdown(msg["explication"])
             # 2. Tableau des composants
-            st.table([
-                {"Catégorie": LIBELLES[cat],
-                 "Composant": "Intégrée au processeur" if est_gpu_integree(c)
-                 else f"{c['marque']} {c['modele']}",
-                 "Prix (€)": c["prix_eur"]}
-                for cat, c in config.items()
-            ])
+            st.table([ligne_du_tableau(cat, c) for cat, c in config.items()])
             st.markdown(f'<div class="recap-prix">Total : {prix_total(config)} €</div>',
                         unsafe_allow_html=True)
+            # D'où viennent les prix, et lesquels sont peut-être dépassés
+            st.caption(mention_prix(config))
+            for categorie, jours in prix_anciens(config):
+                st.caption(f"⚠️ {LIBELLES[categorie]} : prix relevé il y a {jours} jours, "
+                           "peut avoir changé.")
             # 3. « En bref » : ce que le tableau ne montre pas (petit et discret)
             if msg.get("en_bref"):
                 with st.container(key=f"en-bref-{i}"):

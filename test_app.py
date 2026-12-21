@@ -221,3 +221,70 @@ def test_en_bref_affiche_en_plus_petit_et_plus_discret(appli):
     regle = regle[:regle.index("}")]
     assert "font-size: 0.85rem" in regle
     assert "color: #7A6650" in regle
+
+
+# --- Prix des boutiques : boutique, lien, mention et prix anciens ---
+from datetime import date
+from catalogue import appliquer_offres
+
+
+def catalogue_avec_offres():
+    """Une offre pour chaque composant : TopAchat d'aujourd'hui pour les processeurs,
+    Amazon relevée le 1er janvier 2026 (donc ancienne) pour tout le reste."""
+    offres = {}
+    for categorie, composants in ia._CATALOGUE_DE_BASE.items():
+        for c in composants:
+            if categorie == "cpu":
+                o = {"boutique": "TopAchat", "date_releve": date.today(),
+                     "url": f"https://www.topachat.com/pages/{c['id']}.html"}
+            else:
+                o = {"boutique": "Amazon", "date_releve": date(2026, 1, 1),
+                     "url": f"https://www.amazon.fr/dp/{c['id']}"}
+            offres[c["id"]] = [dict(o, prix_eur=c["prix_eur"])]
+    return appliquer_offres(ia._CATALOGUE_DE_BASE, offres)
+
+
+@pytest.fixture
+def appli_avec_offres(monkeypatch):
+    catalogue = catalogue_avec_offres()
+
+    def proposer_avec_offres(budget, profil, precisions="", contraintes=None):
+        return meilleures_configs(catalogue, budget, profil, 1)[0], "Explication de test."
+
+    monkeypatch.setattr(ia, "extraire_contraintes", faux_extraire)
+    monkeypatch.setattr(ia, "proposer", proposer_avec_offres)
+    st.cache_data.clear()
+    at = AppTest.from_file("app.py", default_timeout=30)
+    at.run()
+    jusqu_aux_precisions(at)
+    ecrire(at, "non")
+    return at
+
+
+def test_tableau_avec_boutique_et_lien(appli_avec_offres):
+    tableau = appli_avec_offres.table[-1].value
+    assert list(tableau.columns) == ["Catégorie", "Composant", "Prix (€)", "Boutique", "Lien"]
+    processeur = tableau[tableau["Catégorie"] == "Processeur"].iloc[0]
+    assert processeur["Boutique"] == "TopAchat"
+    assert processeur["Lien"].startswith("[Voir sur TopAchat](https://www.topachat.com/pages/")
+    memoire = tableau[tableau["Catégorie"] == "Mémoire RAM"].iloc[0]
+    assert memoire["Lien"].startswith("[Voir sur Amazon](https://www.amazon.fr/dp/")
+
+
+def test_mention_et_prix_anciens_sous_le_total(appli_avec_offres):
+    captions = [c.value for c in appli_avec_offres.caption]
+    assert any(c.startswith("Prix relevés à la main entre le 01/01/2026 et le ") for c in captions)
+    anciens = [c for c in captions if "peut avoir changé" in c]
+    assert any(c.startswith("⚠️ Mémoire RAM : prix relevé il y a ") for c in anciens)
+    assert not any("Processeur" in c for c in anciens)
+
+
+def test_sans_offre_tirets_et_prix_du_catalogue(appli, monkeypatch):
+    # Catalogue de base, sans aucune offre (indépendant de data/offres.csv)
+    monkeypatch.setattr(ia, "proposer", lambda budget, profil, precisions="", contraintes=None: (
+        meilleures_configs(ia._CATALOGUE_DE_BASE, budget, profil, 1)[0], "Explication de test."))
+    jusqu_aux_precisions(appli)
+    ecrire(appli, "non")
+    tableau = appli.table[-1].value
+    assert set(tableau["Boutique"]) == {"—"} and set(tableau["Lien"]) == {"—"}
+    assert "Prix du catalogue, indicatifs." in [c.value for c in appli.caption]

@@ -156,3 +156,22 @@ def test_bureautique_affiche_la_puce_integree(appli):
     ligne = tableau[tableau["Catégorie"] == "Carte graphique"].iloc[0]
     assert ligne["Composant"] == "Intégrée au processeur"
     assert ligne["Prix (€)"] == 0
+
+
+def test_changer_d_usage_avec_un_seul_mot_n_est_pas_une_precision(appli):
+    ecrire(appli, "1200 €")
+    ecrire(appli, "Bureautique")
+    ecrire(appli, "non")
+    ecrire(appli, "Gaming")
+    assert appli.session_state["profil"] == "gaming"
+    assert appli.session_state["precisions"] == ""
+    assert "retenu" not in textes_de_lucky(appli)[-1]
+
+
+def test_changer_d_usage_avec_une_phrase_garde_la_phrase(appli):
+    ecrire(appli, "1200 €")
+    ecrire(appli, "Bureautique")
+    ecrire(appli, "non")
+    ecrire(appli, "plutôt du gaming avec une carte Nvidia")
+    assert appli.session_state["precisions"] == "plutôt du gaming avec une carte Nvidia"
+    assert "J'ai retenu : **carte graphique Nvidia**." in textes_de_lucky(appli)[-1]

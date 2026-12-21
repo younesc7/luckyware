@@ -277,7 +277,9 @@ def traiter(texte):
         s.budget = budget
     if profil is not None:
         if nouvelle_demande and profil != s.profil:
-            s.precisions = texte  # nouvel usage : les anciennes précisions ne valent plus
+            # Nouvel usage : les anciennes précisions ne valent plus. Le message ne compte
+            # comme précision que si c'est une vraie phrase (« Gaming » seul n'en est pas une).
+            s.precisions = texte if len(texte.split()) > 4 else ""
         s.profil = profil
 
     if s.etape == "precisions":

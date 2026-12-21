@@ -162,6 +162,85 @@ def resumer_config(config, budget):
     return points
 
 
+# ---------------------------------------------------------------------------
+# Raisons du choix : calculées par le code, à partir des données uniquement
+# ---------------------------------------------------------------------------
+def marge_alimentation(config):
+    """(consommation estimée en W, « marge confortable » ou « marge suffisante »)"""
+    conso = consommation_estimee(config)
+    puissance = config["alimentation"]["puissance_w"]
+    marge = "marge confortable" if puissance >= MARGE_CONFORTABLE * conso else "marge suffisante"
+    return conso, marge
+
+
+# Pourquoi la carte graphique compte, selon l'usage
+ROLE_CARTE_GRAPHIQUE = {
+    "gaming": "en jeu, c'est la pièce qui compte le plus",
+    "creation": "elle accélère le montage et les rendus",
+    "polyvalent": "elle sert au jeu comme au montage",
+    "bureautique": "elle gère l'affichage sans effort",
+}
+ROLE_PROCESSEUR = {
+    "gaming": "pour accompagner la carte graphique en jeu",
+    "creation": "utiles pour le montage",
+    "polyvalent": "utiles pour le montage comme pour le jeu",
+    "bureautique": "largement assez pour la bureautique",
+}
+
+
+def jugement_memoire(capacite_go, profil):
+    if profil == "creation":
+        return "le niveau conseillé pour le montage" if capacite_go >= 32 \
+            else "suffisant pour débuter le montage"
+    if profil == "bureautique":
+        return "largement assez pour la bureautique"
+    return "confortable pour jouer et garder des applis ouvertes" if capacite_go >= 32 \
+        else "suffisant pour jouer aujourd'hui"
+
+
+def raisons_du_choix(config, budget, profil, contraintes=None):
+    """Raisons du choix, rangées par catégorie : [(catégorie, phrase), …].
+
+    Tout vient des données (catalogue, règles, budget) : c'est la seule
+    matière que l'IA a le droit de reformuler.
+    """
+    cpu, gpu, ram, alim = config["cpu"], config["gpu"], config["ram"], config["alimentation"]
+    total = prix_total(config)
+    raisons = []
+
+    if contraintes:
+        criteres = decrire_contraintes(contraintes)
+        raisons.append(("contraintes", f"{criteres[0].upper()}{criteres[1:]}, comme tu l'as demandé."))
+
+    if est_gpu_integree(gpu):
+        raisons.append(("carte graphique", "Pas de carte graphique : la puce intégrée au processeur "
+                        "suffit pour la bureautique, donc un PC moins cher, plus silencieux et "
+                        "plus sobre."))
+    else:
+        part = round(100 * gpu["prix_eur"] / total)
+        role = ROLE_CARTE_GRAPHIQUE.get(profil, "elle gère l'affichage")
+        raisons.append(("carte graphique", f"La {gpu['chipset']} représente {part} % du prix : "
+                                           f"{role}."))
+
+    role = ROLE_PROCESSEUR.get(profil, "pour ton usage")
+    raisons.append(("processeur", f"Le {cpu['modele']} a {cpu['coeurs']} cœurs / "
+                                  f"{cpu['threads']} threads, {role}."))
+
+    raisons.append(("mémoire", f"{ram['capacite_go']} Go de RAM : "
+                               f"{jugement_memoire(ram['capacite_go'], profil)}."))
+
+    conso, marge = marge_alimentation(config)
+    raisons.append(("alimentation", f"L'alimentation de {alim['puissance_w']} W couvre les "
+                                    f"{conso} W estimés, avec une {marge}."))
+
+    reste = budget - total
+    if reste > 0:
+        raisons.append(("budget", f"Il te reste {reste} € sur ton budget de {budget} €."))
+    else:
+        raisons.append(("budget", f"Ton budget de {budget} € est utilisé en entier."))
+    return raisons
+
+
 # Formules interdites quand des points « À savoir » sont affichés
 SANS_COMPROMIS = re.compile(
     r"sans (aucun )?compromis|aucun compromis|z[ée]ro compromis|sans (aucune )?concession"

@@ -340,3 +340,71 @@ def test_accroche_par_defaut_selon_l_usage_et_la_carte():
 def test_accroche_qui_vouvoie_refusee():
     phrase = "Une config équilibrée pour vos parties, dans votre budget."
     assert verifier_accroche(phrase, GAMING, "gaming", []) == ACCROCHES_PAR_DEFAUT["gaming"]
+
+
+# --- Raisons du choix (calculées par le code, sans Ollama) ---
+from ia import raisons_du_choix, marge_alimentation
+
+
+def _raisons(config, budget, profil, contraintes=None):
+    return dict(raisons_du_choix(config, budget, profil, contraintes))
+
+
+def test_raisons_rangees_par_categorie():
+    categories = [c for c, _ in raisons_du_choix(_config("cpu15", "gpu03"), 1000, "gaming")]
+    assert categories == ["carte graphique", "processeur", "mémoire", "alimentation", "budget"]
+
+
+def test_part_du_budget_donnee_a_la_carte_graphique():
+    config = _config("cpu15", "gpu03")  # RTX 5060 Ti à 450 €
+    part = round(100 * 450 / prix_total(config))
+    assert _raisons(config, 1000, "gaming")["carte graphique"] == (
+        f"La RTX 5060 Ti représente {part} % du prix : en jeu, c'est la pièce qui compte le plus.")
+
+
+def test_chaque_usage_a_sa_justification():
+    config = _config("cpu15", "gpu03")
+    textes = {p: _raisons(config, 1000, p)["carte graphique"]
+              for p in ("gaming", "creation", "polyvalent")}
+    assert "montage et les rendus" in textes["creation"]
+    assert "au jeu comme au montage" in textes["polyvalent"]
+    assert len(set(textes.values())) == 3
+    assert "utiles pour le montage" in _raisons(config, 1000, "creation")["processeur"]
+
+
+def test_raison_processeur_et_memoire():
+    raisons = _raisons(_config("cpu15", "gpu03"), 1000, "creation")
+    assert raisons["processeur"].startswith("Le Core i5-12400 a 6 cœurs / 12 threads")
+    assert raisons["mémoire"] == "32 Go de RAM : le niveau conseillé pour le montage."
+    config = _config("cpu14", None)
+    config["ram"] = trouver(_CAT, "ram", "ram01")  # 16 Go
+    assert _raisons(config, 1000, "gaming")["mémoire"] == "16 Go de RAM : suffisant pour jouer aujourd'hui."
+
+
+def test_raison_puce_integree_en_bureautique():
+    raisons = _raisons(_config("cpu14", None), 600, "bureautique")
+    assert raisons["carte graphique"].startswith("Pas de carte graphique")
+    assert "moins cher, plus silencieux" in raisons["carte graphique"]
+
+
+def test_raison_contraintes_respectees():
+    contraintes = {"marque_gpu": "Nvidia", "ram_min_go": 32}
+    raisons = raisons_du_choix(_config("cpu15", "gpu03"), 1000, "gaming", contraintes)
+    assert raisons[0] == ("contraintes",
+                          "Carte graphique Nvidia, au moins 32 Go de RAM, comme tu l'as demandé.")
+
+
+def test_raison_alimentation_et_budget():
+    config = _config("cpu14", None)  # 550 W pour 160 W estimés
+    total = prix_total(config)
+    raisons = _raisons(config, total + 40, "bureautique")
+    assert raisons["alimentation"] == ("L'alimentation de 550 W couvre les 160 W estimés, "
+                                       "avec une marge confortable.")
+    assert raisons["budget"] == f"Il te reste 40 € sur ton budget de {total + 40} €."
+    assert _raisons(config, total, "bureautique")["budget"] == (
+        f"Ton budget de {total} € est utilisé en entier.")
+
+
+def test_marge_alimentation():
+    assert marge_alimentation(_config("cpu14", None)) == (160, "marge confortable")
+    assert marge_alimentation(_config("cpu15", "gpu08")) == (428, "marge suffisante")

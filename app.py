@@ -4,14 +4,16 @@ from pathlib import Path
 
 import streamlit as st
 
-from ia import proposer, points_attention
+from ia import proposer, points_attention, message_budget_insuffisant, BUDGET_MINIMUM
 from regles import prix_total
 
 ASSETS = Path(__file__).parent / "assets"
 FAVICON = str(ASSETS / "lucky-favicon.svg")
 LUCKY_ANIME = (ASSETS / "lucky-anime.svg").read_text(encoding="utf-8")
 
-BUDGET_MIN, BUDGET_MAX = 300, 5000
+# Le minimum n'est pas écrit à la main : il est calculé à partir du catalogue
+# (prix de la config valide la moins chère). None si aucun PC n'est possible.
+BUDGET_MIN, BUDGET_MAX = BUDGET_MINIMUM, 5000
 
 PROFILS = {
     "Gaming": "gaming",
@@ -189,7 +191,7 @@ def initialiser():
         "role": "assistant",
         "texte": "Salut, moi c'est **Lucky** 🍀 ! Je vais t'aider à trouver une configuration PC "
                  "compatible et adaptée à toi.\n\nPour commencer : **quel est ton budget ?** "
-                 "(entre 300 et 5 000 €)",
+                 f"(entre {euros(BUDGET_MIN)} et {euros(BUDGET_MAX)})",
     }]
     st.session_state.budget = None
     st.session_state.profil = None
@@ -199,8 +201,16 @@ def initialiser():
     st.session_state.en_attente = []  # messages reçus pendant que Lucky calcule
 
 
-def dire(texte, humeur=None):
-    st.session_state.messages.append({"role": "assistant", "texte": texte})
+def euros(montant):
+    """5000 -> « 5 000 € »"""
+    return f"{montant:,} €".replace(",", "\u202f")
+
+
+def dire(texte, humeur=None, budget_conseille=None):
+    message = {"role": "assistant", "texte": texte}
+    if budget_conseille:
+        message["budget_conseille"] = budget_conseille  # affiche le bouton « Essayer avec … »
+    st.session_state.messages.append(message)
     if humeur:
         st.session_state.humeur = humeur
 
@@ -210,7 +220,7 @@ def question_suivante():
     s = st.session_state
     if s.budget is None:
         s.etape = "budget"
-        dire("Quel est ton **budget** ? (entre 300 et 5 000 €)")
+        dire(f"Quel est ton **budget** ? (entre {euros(BUDGET_MIN)} et {euros(BUDGET_MAX)})")
     elif s.profil is None:
         s.etape = "usage"
         dire("Super ! Et tu vas surtout l'utiliser pour quoi ? **Gaming**, **création / montage** "
@@ -235,8 +245,7 @@ def traiter(texte):
 
     if budget is not None:
         if budget < BUDGET_MIN:
-            dire(f"Aïe, avec {budget} € je ne trouverai rien de correct… Il me faut au moins "
-                 f"**{BUDGET_MIN} €**. Tu peux augmenter un peu ?", "oups")
+            dire(message_budget_insuffisant(), "oups", budget_conseille=BUDGET_MIN)
             return
         if budget > BUDGET_MAX:
             dire(f"Waouh, {budget} € ! Mon catalogue s'arrête à **{BUDGET_MAX} €**, je pars "
@@ -297,7 +306,7 @@ def chercher():
         return
     s.etape = "fini"
     if config is None:
-        dire(f"{explication} Essaie avec un budget un peu plus élevé ?", "oups")
+        dire(explication, "oups")
         return
     s.messages.append({
         "role": "assistant",
@@ -381,6 +390,13 @@ st.set_page_config(page_title="LuckyWare", page_icon=FAVICON, layout="wide",
                    initial_sidebar_state="expanded")
 st.markdown(STYLE, unsafe_allow_html=True)
 
+# Catalogue sans aucun PC possible : Lucky le dit clairement au lieu de planter
+if BUDGET_MIN is None:
+    with bulle_lucky("catalogue-vide", "oups"):
+        st.markdown(f"{message_budget_insuffisant()} Vérifie les fichiers du catalogue "
+                    "(dossier `data/`), puis relance l'application.")
+    st.stop()
+
 if "messages" not in st.session_state:
     initialiser()
 
@@ -439,6 +455,12 @@ if s.en_attente:
     zone.caption("Lucky lira ce message juste après sa recherche.")
 
 # Réponses rapides, sous la dernière bulle de Lucky
+budget_conseille = messages[-1].get("budget_conseille")
+if budget_conseille and not recherche:
+    _, zone = st.columns([1.5, 8.5], gap="small")
+    zone.button(f"Essayer avec {euros(budget_conseille)}", on_click=repondre_par_bouton,
+                args=(f"{budget_conseille} €",))
+
 etape = st.session_state.etape
 if etape in ("usage", "precisions"):
     _, zone = st.columns([1.5, 8.5], gap="small")

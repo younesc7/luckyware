@@ -4,7 +4,8 @@ from pathlib import Path
 
 import streamlit as st
 
-from ia import proposer, points_attention, message_budget_insuffisant, BUDGET_MINIMUM
+from ia import (proposer, points_attention, message_budget_insuffisant, BUDGET_MINIMUM,
+                extraire_contraintes, decrire_contraintes, minimum_pour)
 from regles import prix_total
 
 ASSETS = Path(__file__).parent / "assets"
@@ -157,12 +158,17 @@ STYLE = """
 def trouver_budget(texte):
     """Repère un montant dans la phrase : « 1200 », « 1 200 € », « 1,5k »…"""
     t = texte.lower().replace(" ", " ").replace("\xa0", " ")
-    m = re.search(r"(\d+(?:[.,]\d+)?)\s*k\b", t)
+    # Les noms de modèles ne sont pas des prix : RTX 4070, RX 7800 XT, Ryzen 7 7800X3D,
+    # i5-14600K, Core Ultra 5 245K… On les retire avant de chercher un montant.
+    t = re.sub(r"\b(?:rtx|gtx|rx|arc|radeon|geforce|ryzen\s*\d|core(?:\s*ultra)?\s*\d?|i[3579])"
+               r"[\s-]*\d{3,5}\w*", " ", t)
+    # « 1,5k » ou « 2k » = budget en milliers (mais pas « 14600k », qui est un modèle)
+    m = re.search(r"(?<![\d.,])(\d{1,2}(?:[.,]\d+)?)\s*k\b", t)
     if m:
         return round(float(m.group(1).replace(",", ".")) * 1000)
-    # On ignore les nombres qui ne sont pas des prix : 1440p, 144 Hz, 32 Go, 650 W…
-    pas_un_prix = r"(?!\s*(?:p\b|hz|go\b|gb\b|to\b|tb\b|fps|mhz|w\b))"
-    m = re.search(r"(?<!\d)(\d{1,2}(?: \d{3})+|\d{3,5})(?!\d)" + pas_un_prix, t)
+    # On ignore les nombres qui ne sont pas des prix : 1440p, 144 Hz, 32 Go, 650 W, 7800x3d…
+    pas_un_prix = r"(?!\s*(?:p\b|hz|go\b|gb\b|to\b|tb\b|fps|mhz|w\b))(?![a-df-z])"
+    m = re.search(r"(?<![\w])(\d{1,2}(?: \d{3})+|\d{3,5})(?!\d)" + pas_un_prix, t)
     if m:
         return int(m.group(1).replace(" ", ""))
     return None
@@ -259,7 +265,9 @@ def traiter(texte):
             s.precisions = texte  # nouvel usage : les anciennes précisions ne valent plus
         s.profil = profil
 
-    if s.etape == "precisions" and budget is None and profil is None:
+    if s.etape == "precisions":
+        # Toute réponse compte comme précision, même « une Nvidia pour jouer » :
+        # avant, un mot d'usage faisait reposer la question (et le bouton restait).
         s.precisions = "" if est_un_non(texte) else texte
     elif s.etape == "budget" and budget is None and profil is None:
         dire("Je n'ai pas trouvé de montant dans ton message 🤔 Donne-moi un nombre, par "
@@ -285,20 +293,39 @@ def traiter(texte):
 
 
 @st.cache_data(show_spinner=False, ttl=3600, max_entries=50)
-def proposer_memorise(budget, profil, precisions):
+def extraire_memorise(precisions):
+    """ia.extraire_contraintes, gardé en mémoire 1 heure (même texte = même réponse)."""
+    return extraire_contraintes(precisions)
+
+
+@st.cache_data(show_spinner=False, ttl=3600, max_entries=50)
+def proposer_memorise(budget, profil, precisions, contraintes):
     """Appelle ia.proposer et garde le résultat en mémoire pendant 1 heure.
 
     Si la page est relancée juste après le calcul, Lucky retrouve le résultat
     tout de suite au lieu de refaire 15 secondes de calcul.
     """
-    return proposer(budget, profil, precisions)
+    return proposer(budget, profil, precisions, contraintes)
+
+
+def ce_que_j_ai_retenu(precisions, contraintes):
+    """Phrase qui montre ce que Lucky a compris des précisions (vide s'il n'y en a pas)."""
+    if contraintes:
+        return f"J'ai retenu : **{decrire_contraintes(contraintes)}**."
+    if precisions:
+        return ("Dans tes précisions, je n'ai rien retenu de précis : je sais filtrer la marque "
+                "de la carte graphique, celle du processeur et la quantité de RAM. Je garde "
+                "quand même ton message en tête pour choisir.")
+    return ""
 
 
 def chercher():
     """Lance la recherche (ia.proposer) et range le résultat dans la conversation."""
     s = st.session_state
     try:
-        config, explication = proposer_memorise(s.budget, s.profil, s.precisions or "")
+        contraintes = extraire_memorise(s.precisions or "")
+        config, explication = proposer_memorise(s.budget, s.profil, s.precisions or "",
+                                                contraintes)
     except Exception as erreur:  # Ollama éteint, modèle absent…
         s.etape = "fini"
         dire("Oups, je n'arrive pas à joindre mon cerveau (Ollama). Vérifie qu'Ollama est bien "
@@ -306,11 +333,15 @@ def chercher():
         return
     s.etape = "fini"
     if config is None:
-        dire(explication, "oups")
+        minimum = minimum_pour(contraintes)
+        conseil = minimum if minimum is not None and minimum > s.budget else None
+        dire(explication, "oups", budget_conseille=conseil)
         return
+    retenu = ce_que_j_ai_retenu(s.precisions, contraintes)
     s.messages.append({
         "role": "assistant",
-        "texte": f"Voilà ce que je te propose pour **{s.budget} €** en "
+        "texte": (f"{retenu}\n\n" if retenu else "")
+                 + f"Voilà ce que je te propose pour **{s.budget} €** en "
                  f"**{NOMS_PROFILS[s.profil]}** :",
         "config": config,
         "explication": explication,

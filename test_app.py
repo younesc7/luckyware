@@ -1,0 +1,108 @@
+"""Tests de la conversation dans l'appli (app.py), sans Ollama.
+
+On remplace l'IA par une fausse IA très simple : ces tests vérifient le
+comportement de l'appli (budget, précisions, messages de Lucky), pas l'IA.
+"""
+import pytest
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+import ia
+from catalogue import charger_catalogue
+from generateur import filtrer_catalogue, meilleures_configs
+
+CATALOGUE = charger_catalogue()
+NVIDIA = {"marque_gpu": "Nvidia"}
+
+
+def faux_extraire(precisions):
+    texte = (precisions or "").lower()
+    return dict(NVIDIA) if "nvidia" in texte or "rtx" in texte else {}
+
+
+def faux_proposer(budget, profil, precisions="", contraintes=None):
+    configs = meilleures_configs(filtrer_catalogue(CATALOGUE, contraintes), budget, profil, 1)
+    if not configs:
+        return None, ia.message_budget_insuffisant(contraintes)
+    return configs[0], "Explication de test."
+
+
+@pytest.fixture
+def appli(monkeypatch):
+    monkeypatch.setattr(ia, "extraire_contraintes", faux_extraire)
+    monkeypatch.setattr(ia, "proposer", faux_proposer)
+    st.cache_data.clear()
+    at = AppTest.from_file("app.py", default_timeout=30)
+    at.run()
+    return at
+
+
+def ecrire(at, texte):
+    at.chat_input[0].set_value(texte).run()
+
+
+def textes_de_lucky(at):
+    return [m["texte"] for m in at.session_state["messages"] if m["role"] == "assistant"]
+
+
+def jusqu_aux_precisions(at, budget="1200 €"):
+    ecrire(at, budget)
+    ecrire(at, "Gaming")
+    assert at.session_state["etape"] == "precisions"
+
+
+@pytest.mark.parametrize("texte, budget", [
+    ("1200 €", 1200), ("1 500 €", 1500), ("1,5k", 1500), ("2k pour jouer", 2000),
+])
+def test_les_budgets_sont_toujours_compris(appli, texte, budget):
+    ecrire(appli, texte)
+    assert appli.session_state["budget"] == budget
+
+
+@pytest.mark.parametrize("precision", [
+    "RTX 4070", "un Ryzen 7 7800X3D", "un i5-14600K", "une RX 7800 XT", "Core Ultra 5 245K",
+])
+def test_un_nom_de_modele_n_est_pas_pris_pour_un_budget(appli, precision):
+    jusqu_aux_precisions(appli)
+    ecrire(appli, precision)
+    assert appli.session_state["budget"] == 1200
+    assert appli.session_state["precisions"] == precision
+
+
+def test_precision_avec_un_mot_d_usage_est_enregistree(appli):
+    jusqu_aux_precisions(appli)
+    ecrire(appli, "une Nvidia pour jouer")
+    assert appli.session_state["precisions"] == "une Nvidia pour jouer"
+    assert appli.session_state["etape"] == "fini"
+    assert "Pas de précisions" not in [b.label for b in appli.button]
+
+
+def test_lucky_montre_ce_qu_il_a_retenu(appli):
+    jusqu_aux_precisions(appli)
+    ecrire(appli, "carte graphique Nvidia")
+    assert "J'ai retenu : **carte graphique Nvidia**." in textes_de_lucky(appli)[-1]
+
+
+def test_lucky_dit_quand_il_n_a_rien_retenu(appli):
+    jusqu_aux_precisions(appli)
+    ecrire(appli, "je veux un PC silencieux")
+    assert "je n'ai rien retenu de précis" in textes_de_lucky(appli)[-1]
+
+
+def test_sans_precisions_pas_de_phrase_retenu(appli):
+    jusqu_aux_precisions(appli)
+    ecrire(appli, "non")
+    dernier = textes_de_lucky(appli)[-1]
+    assert "retenu" not in dernier
+    assert dernier.startswith("Voilà ce que je te propose")
+
+
+def test_budget_trop_juste_pour_les_criteres_propose_le_minimum_avec_criteres(appli):
+    minimum = ia.minimum_pour(NVIDIA)
+    budget = minimum - 1
+    assert budget >= ia.BUDGET_MINIMUM  # sinon l'appli refuse avant même de chercher
+    jusqu_aux_precisions(appli, f"{budget} €")
+    ecrire(appli, "carte graphique Nvidia")
+    assert f"au moins {minimum} €" in textes_de_lucky(appli)[-1]
+    boutons = [b.label.replace("\u202f", "") for b in appli.button]
+    assert f"Essayer avec {minimum} €" in boutons

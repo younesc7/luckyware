@@ -40,3 +40,112 @@ def trouver(catalogue, categorie, id_composant):
         if composant["id"] == id_composant:
             return composant
     raise ValueError(f"Composant introuvable : {id_composant}")
+
+# ---------------------------------------------------------------------------
+# Offres des boutiques (data/offres.csv), remplies à la main
+# ---------------------------------------------------------------------------
+import math
+import re
+from datetime import date
+
+FICHIER_OFFRES = DOSSIER_DATA / "offres.csv"
+COLONNES_OBLIGATOIRES = ["id_composant", "boutique", "prix_eur", "url", "date_releve"]
+
+
+def lire_lignes_offres(chemin=FICHIER_OFFRES):
+    """Lignes brutes du fichier d'offres (liste vide si le fichier n'existe pas)."""
+    chemin = Path(chemin)
+    if not chemin.exists():
+        return []
+    # utf-8-sig : accepte aussi un fichier enregistré par le Bloc-notes
+    with open(chemin, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def est_un_exemple(ligne):
+    """Une ligne dont la note vaut « exemple » est ignorée par le moteur."""
+    return (ligne.get("note") or "").strip().lower() == "exemple"
+
+
+def lire_prix(texte):
+    """« 189.99 » ou « 189,99 » -> 190 (arrondi à l'euro au-dessus). None si invalide."""
+    try:
+        valeur = float(str(texte).replace("€", "").replace(",", ".").strip())
+    except ValueError:
+        return None
+    if not math.isfinite(valeur) or valeur <= 0:
+        return None
+    return math.ceil(valeur)
+
+
+def lire_date(texte):
+    """« 2026-12-21 » -> date. None si le format AAAA-MM-JJ n'est pas respecté."""
+    texte = (texte or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", texte):
+        return None
+    try:
+        return date.fromisoformat(texte)
+    except ValueError:
+        return None
+
+
+def probleme_offre(ligne, ids_catalogue, aujourd_hui=None):
+    """Premier problème trouvé sur une ligne d'offre, ou None si elle est correcte."""
+    aujourd_hui = aujourd_hui or date.today()
+    for colonne in COLONNES_OBLIGATOIRES:
+        if not (ligne.get(colonne) or "").strip():
+            return f"colonne « {colonne} » vide ou absente"
+    id_composant = ligne["id_composant"].strip()
+    if id_composant not in ids_catalogue:
+        return f"« {id_composant} » n'existe pas dans le catalogue"
+    if lire_prix(ligne["prix_eur"]) is None:
+        return f"prix « {ligne['prix_eur']} » invalide (il faut un nombre positif, ex. 189.99)"
+    if not ligne["url"].strip().startswith("https://"):
+        return f"le lien doit commencer par https:// (« {ligne['url']} »)"
+    jour = lire_date(ligne["date_releve"])
+    if jour is None:
+        return f"date « {ligne['date_releve']} » invalide (format AAAA-MM-JJ, ex. 2026-12-21)"
+    if jour > aujourd_hui:
+        return f"date « {ligne['date_releve']} » dans le futur"
+    return None
+
+
+def ids_du_catalogue(catalogue):
+    return {c["id"] for composants in catalogue.values() for c in composants}
+
+
+def verifier_offres(lignes, catalogue, aujourd_hui=None):
+    """Liste des problèmes du fichier d'offres (vide si tout est bon).
+
+    Les lignes d'exemple sont ignorées. Les numéros de ligne sont ceux du
+    fichier (la ligne 1 est celle des titres de colonnes).
+    """
+    ids = ids_du_catalogue(catalogue)
+    problemes = []
+    for numero, ligne in enumerate(lignes, start=2):
+        if est_un_exemple(ligne):
+            continue
+        probleme = probleme_offre(ligne, ids, aujourd_hui)
+        if probleme:
+            problemes.append(f"Ligne {numero} : {probleme}.")
+    return problemes
+
+
+def charger_offres(catalogue, chemin=FICHIER_OFFRES, aujourd_hui=None):
+    """Offres valides, rangées par composant : {"gpu03": [offre, …], …}.
+
+    Les lignes d'exemple et les lignes avec un problème sont ignorées.
+    """
+    ids = ids_du_catalogue(catalogue)
+    offres = {}
+    for ligne in lire_lignes_offres(chemin):
+        if est_un_exemple(ligne) or probleme_offre(ligne, ids, aujourd_hui):
+            continue
+        offre = {
+            "boutique": ligne["boutique"].strip(),
+            "prix_eur": lire_prix(ligne["prix_eur"]),
+            "url": ligne["url"].strip(),
+            "date_releve": lire_date(ligne["date_releve"]),
+        }
+        offres.setdefault(ligne["id_composant"].strip(), []).append(offre)
+    return offres

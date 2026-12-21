@@ -6,7 +6,7 @@ import streamlit as st
 
 from ia import (proposer, points_attention, message_budget_insuffisant, BUDGET_MINIMUM,
                 BUDGET_MINIMUM_SANS_CARTE,
-                extraire_contraintes, decrire_contraintes, minimum_pour)
+                extraire_contraintes, decrire_contraintes, minimum_pour, resumer_config)
 from regles import prix_total, est_gpu_integree
 
 ASSETS = Path(__file__).parent / "assets"
@@ -363,6 +363,7 @@ def chercher():
         "config": config,
         "explication": explication,
         "points": points_attention(config, s.profil),
+        "resume": resumer_config(config, s.budget),
     })
     s.humeur = "content"
 
@@ -413,6 +414,10 @@ def afficher_message(i, msg, humeur=None):
         st.markdown(msg["texte"])
         if "config" in msg:
             config = msg["config"]
+            # 1. Phrase d'accroche (écrite par l'IA, vérifiée par le code)
+            if msg.get("explication"):
+                st.markdown(f"*{msg['explication']}*")
+            # 2. Tableau des composants
             st.table([
                 {"Catégorie": LIBELLES[cat],
                  "Composant": "Intégrée au processeur" if est_gpu_integree(c)
@@ -422,8 +427,12 @@ def afficher_message(i, msg, humeur=None):
             ])
             st.markdown(f'<div class="recap-prix">Total : {prix_total(config)} €</div>',
                         unsafe_allow_html=True)
-            st.markdown("### Pourquoi cette config ?")
-            st.markdown(msg["explication"])
+            # 3. Résumé point par point (écrit par le code, à partir du catalogue)
+            if msg.get("resume"):
+                st.markdown("### En bref")
+                st.markdown("\n".join(f"- **{libelle}** : {texte}"
+                                       for libelle, texte in msg["resume"]))
+            # 4. Points à surveiller
             if msg["points"]:
                 st.markdown("### À savoir")
                 for point in msg["points"]:

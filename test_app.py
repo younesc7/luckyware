@@ -175,3 +175,43 @@ def test_changer_d_usage_avec_une_phrase_garde_la_phrase(appli):
     ecrire(appli, "plutôt du gaming avec une carte Nvidia")
     assert appli.session_state["precisions"] == "plutôt du gaming avec une carte Nvidia"
     assert "J'ai retenu : **carte graphique Nvidia**." in textes_de_lucky(appli)[-1]
+
+
+# --- Ordre d'affichage : accroche, tableau, « En bref », « À savoir » ---
+
+def test_ordre_d_affichage_du_resultat(appli):
+    jusqu_aux_precisions(appli)
+    ecrire(appli, "non")
+    textes = [m.value for m in appli.markdown]
+    accroche = textes.index("*Explication de test.*")
+    en_bref = textes.index("### En bref")
+    assert accroche < en_bref
+    assert "Pourquoi cette config ?" not in " ".join(textes)
+    resume = textes[en_bref + 1]
+    for libelle in ("Processeur", "Carte graphique", "Mémoire", "Alimentation",
+                    "Stockage", "Budget"):
+        assert f"- **{libelle}** :" in resume
+    if "### À savoir" in textes:
+        assert en_bref < textes.index("### À savoir")
+    assert len(appli.table) > 0
+
+
+def elements_dans_l_ordre(noeud):
+    """Tous les éléments de la page, dans l'ordre d'affichage."""
+    yield noeud
+    for enfant in getattr(noeud, "children", {}).values():
+        yield from elements_dans_l_ordre(enfant)
+
+
+def test_le_tableau_est_entre_l_accroche_et_le_resume(appli):
+    jusqu_aux_precisions(appli)
+    ecrire(appli, "non")
+    ordre = []
+    for element in elements_dans_l_ordre(appli.main):
+        if element.type == "table":
+            ordre.append("tableau")
+        elif element.type == "markdown" and element.value == "*Explication de test.*":
+            ordre.append("accroche")
+        elif element.type == "markdown" and element.value == "### En bref":
+            ordre.append("en bref")
+    assert ordre == ["accroche", "tableau", "en bref"]

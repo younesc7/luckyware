@@ -382,3 +382,34 @@ def test_en_bref_puce_integree_alimentation_et_budget_entier():
     assert points["Carte graphique"] == "intégrée au processeur"
     assert points["Alimentation"] == "550 W pour environ 160 W estimés (marge confortable)"
     assert points["Budget"] == "utilisé en entier"
+
+
+# --- Le budget n'est plus envoyé à l'IA : aucun montant en euros dans l'explication ---
+from ia import raisons_pour_l_ia, montants_en_euros
+
+RAISONS_IA = raisons_pour_l_ia(GAMING, 1000, "gaming", {"marque_gpu": "Nvidia"})
+SECOURS_IA = explication_de_secours(RAISONS_IA)
+
+
+def test_raisons_pour_l_ia_sans_le_budget():
+    categories = [c for c, _ in RAISONS_IA]
+    assert "budget" not in categories
+    assert categories == ["contraintes", "carte graphique", "processeur", "mémoire", "alimentation"]
+    assert montants_en_euros(SECOURS_IA) == []
+
+
+def test_montant_en_euros_refuse_dans_l_explication():
+    for montant in (f"{RESTE} €", f"{RESTE}€", "1 200 €", "75 euros"):
+        texte = f"Ta RTX 5060 Ti prend {PART} % du prix, et il te reste {montant}."
+        assert verifier_explication(texte, RAISONS_IA, GAMING, []) == SECOURS_IA
+
+
+def test_explication_sans_montant_gardee():
+    texte = (f"Ta RTX 5060 Ti prend {PART} % du prix, car en jeu c'est la pièce qui compte "
+             "le plus. Avec 32 Go de RAM, tu es à l'aise.")
+    assert verifier_explication(texte, RAISONS_IA, GAMING, []) == texte
+
+
+def test_montants_en_euros():
+    assert montants_en_euros("Il te reste 75 € et 1 200 euros.") == ["75 €", "1 200 euros"]
+    assert montants_en_euros("Ta carte prend 40 % du prix.") == []

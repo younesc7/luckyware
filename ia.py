@@ -324,6 +324,24 @@ def nombres_cites(texte):
     return set(re.findall(r"\d+", t))
 
 
+MONTANT_EN_EUROS = re.compile(r"\d[\d \u202f\xa0]*\s*(?:€|euros?\b)", re.IGNORECASE)
+
+
+def montants_en_euros(texte):
+    """Montants en euros présents dans le texte (« 75 € », « 1 200 euros »)."""
+    return MONTANT_EN_EUROS.findall(texte or "")
+
+
+def raisons_pour_l_ia(config, budget, profil, contraintes=None):
+    """Raisons envoyées à l'IA : toutes sauf le budget.
+
+    Le reste du budget est déjà dans « En bref ». Sans lui, l'IA ne peut plus
+    rattacher un montant en euros à la mauvaise pièce (ex. à l'alimentation).
+    """
+    return [(categorie, texte) for categorie, texte in
+            raisons_du_choix(config, budget, profil, contraintes) if categorie != "budget"]
+
+
 def explication_de_secours(raisons):
     """Version de secours : les raisons du code, mises bout à bout."""
     return " ".join(texte for _, texte in raisons)
@@ -333,7 +351,8 @@ def verifier_explication(texte, raisons, config, points):
     """Garde-fou : renvoie le texte de l'IA, ou la version de secours.
 
     Refusé si : vide, plus de 3 phrases ou de 60 mots, un chiffre ou un nom de
-    composant absent des raisons, une promesse de performance, du vouvoiement,
+    composant absent des raisons, un montant en euros alors que les raisons n'en
+    contiennent aucun, une promesse de performance, du vouvoiement,
     « sans compromis » (avec des points À savoir) ou une carte graphique inventée.
     """
     secours = explication_de_secours(raisons)
@@ -347,6 +366,8 @@ def verifier_explication(texte, raisons, config, points):
         return secours
     if not noms_cites(t) <= noms_cites(secours):
         return secours
+    if montants_en_euros(t) and not montants_en_euros(secours):
+        return secours
     if PROMESSE_PERFORMANCE.search(t) or VOUVOIEMENT.search(t):
         return secours
     if retirer_sans_compromis(t, points) != t or retirer_cartes_inventees(t, config) != t:
@@ -356,7 +377,7 @@ def verifier_explication(texte, raisons, config, points):
 
 def rediger_explication(budget, profil, config, contraintes=None):
     """L'IA reformule UNIQUEMENT les raisons calculées par le code ; le code vérifie."""
-    raisons = raisons_du_choix(config, budget, profil, contraintes)
+    raisons = raisons_pour_l_ia(config, budget, profil, contraintes)
     points = points_attention(config, profil)
     liste = "\n".join(f"- ({categorie}) {texte}" for categorie, texte in raisons)
     prompt = (
@@ -370,14 +391,15 @@ def rediger_explication(budget, profil, config, contraintes=None):
         "3) ne promets aucune performance (« ultra », « tous les jeux », « fluide », « 4K », "
         "images par seconde…) ;\n"
         "4) tutoie : « tu », « ton », « tes », jamais « vous » ni « votre » ;\n"
-        "5) garde seulement 3 ou 4 raisons, les plus importantes pour son usage, et laisse "
+        "5) ne parle pas du budget restant et n'écris aucun montant en euros ;\n"
+        "6) garde seulement 3 ou 4 raisons, les plus importantes pour son usage, et laisse "
         "les autres de côté ;\n"
-        "6) c'est Lucky qui a fait le choix : n'écris pas « tu as choisi », parle de "
+        "7) c'est Lucky qui a fait le choix : n'écris pas « tu as choisi », parle de "
         "« cette config » ou de « ta config » ;\n"
-        "7) réponds uniquement par le texte, sans titre ni liste."
+        "8) réponds uniquement par le texte, sans titre ni liste."
     )
     if points:
-        prompt += ("\n8) n'écris jamais « sans compromis », « sans défaut », « aucun "
+        prompt += ("\n9) n'écris jamais « sans compromis », « sans défaut », « aucun "
                    "problème » ni rien d'équivalent.")
     reponse = ollama.chat(
         model=MODELE,

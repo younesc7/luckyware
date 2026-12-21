@@ -1,4 +1,5 @@
 import json
+import re
 from functools import lru_cache
 
 import ollama
@@ -80,7 +81,34 @@ def points_attention(config):
     return points
 
 
+# Formules interdites quand des points « À savoir » sont affichés
+SANS_COMPROMIS = re.compile(
+    r"sans (aucun )?compromis|aucun compromis|z[ée]ro compromis|sans (aucune )?concession",
+    re.IGNORECASE,
+)
+EXPLICATION_PAR_DEFAUT = (
+    "C'est le meilleur compromis que j'ai trouvé pour ton budget. "
+    "Jette un œil aux points « À savoir » juste en dessous."
+)
+
+
+def retirer_sans_compromis(texte, points):
+    """Retire les phrases « sans compromis » quand la config a des points « À savoir ».
+
+    Garde-fou du code : même si l'IA ne respecte pas la consigne, la phrase
+    trompeuse n'est pas affichée. Si tout est retiré, on met une phrase simple.
+    """
+    if not points:
+        return texte
+    phrases = re.split(r"(?<=[.!?…])\s+", texte.strip())
+    gardees = [phrase for phrase in phrases if not SANS_COMPROMIS.search(phrase)]
+    if len(gardees) == len(phrases):
+        return texte
+    return " ".join(gardees) if gardees else EXPLICATION_PAR_DEFAUT
+
+
 def expliquer(budget, profil, precisions, config):
+    points = points_attention(config)
     lignes = "\n".join(
         f"- {cat} : {decrire_composant(c)}" for cat, c in config.items()
     )
@@ -89,7 +117,8 @@ def expliquer(budget, profil, precisions, config):
         f"'{profil}'. Ses précisions : {precisions or 'aucune'}.\n"
         f"Voici la configuration retenue (total {prix_total(config)} €) :\n"
         f"{lignes}\n\n"
-        "Rédige pour lui, en français, une explication claire et utile. "
+        "Rédige, en français, une explication claire et utile, en t'adressant "
+        "directement à lui et en le tutoyant (« ton budget », « tu pourras »). "
         "Règles strictes :\n"
         "1) n'énumère pas toute la liste : explique en 2 ou 3 phrases pourquoi "
         "le processeur et la carte graphique conviennent à son usage, en "
@@ -102,13 +131,19 @@ def expliquer(budget, profil, precisions, config):
         "ni limite : ils sont affichés séparément par le programme ;\n"
         "5) 80 mots maximum."
     )
+    if points:
+        prompt += (
+            "\n6) cette configuration a des limites (affichées à part) : n'écris "
+            "jamais « sans compromis », « aucun compromis » ni rien d'équivalent ; "
+            "présente-la plutôt comme le meilleur compromis pour ce budget."
+        )
     reponse = ollama.chat(
         model=MODELE,
         messages=[{"role": "user", "content": prompt}],
         think=False,
         options={"num_ctx": 4096, "temperature": 0.3},
     )
-    return reponse["message"]["content"]
+    return retirer_sans_compromis(reponse["message"]["content"], points)
 
 
 # ---------------------------------------------------------------------------

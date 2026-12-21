@@ -82,3 +82,34 @@ def test_contrainte_impossible_message_clair():
     assert config is None
     assert "Aucun PC du catalogue" in message
     assert "None" not in message
+
+
+# --- Garde-fou « sans compromis » ---
+from ia import retirer_sans_compromis, EXPLICATION_PAR_DEFAUT
+
+POINTS = ["Mémoire DDR4 : plus ancienne que la DDR5, donc peu évolutive."]
+
+
+def test_retire_la_phrase_sans_compromis_si_points_a_savoir():
+    texte = "Le Ryzen 5 7600 est rapide. Tu joueras sans compromis en 1440p ! La RX 7600 suit bien."
+    assert retirer_sans_compromis(texte, POINTS) == "Le Ryzen 5 7600 est rapide. La RX 7600 suit bien."
+
+
+def test_retire_aussi_aucun_compromis_majuscules():
+    texte = "Aucun compromis sur les performances. Ton budget est bien utilisé."
+    assert retirer_sans_compromis(texte, POINTS) == "Ton budget est bien utilisé."
+
+
+def test_garde_le_texte_sans_points_a_savoir():
+    texte = "Une config sans compromis pour ton budget."
+    assert retirer_sans_compromis(texte, []) == texte
+
+
+def test_garde_le_texte_s_il_n_y_a_rien_a_retirer():
+    texte = "C'est le meilleur compromis pour ton budget.  Tu pourras jouer en 1080p."
+    assert retirer_sans_compromis(texte, POINTS) == texte
+
+
+def test_phrase_par_defaut_si_tout_est_retire():
+    texte = "Une config sans compromis ! Zéro compromis sur le jeu."
+    assert retirer_sans_compromis(texte, POINTS) == EXPLICATION_PAR_DEFAUT

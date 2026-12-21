@@ -118,48 +118,9 @@ def points_attention(config, profil=None):
 
 
 # ---------------------------------------------------------------------------
-# Résumé « En bref » : écrit par le code, à partir du catalogue uniquement
+# « En bref » : écrit par le code, à partir du catalogue uniquement
 # ---------------------------------------------------------------------------
-TYPES_STOCKAGE = {"NVMe": "SSD NVMe", "SATA": "SSD SATA", "HDD": "disque dur"}
 MARGE_CONFORTABLE = 1.5  # puissance >= 1,5 x la consommation estimée
-
-
-def taille_stockage(capacite_go):
-    """1000 -> « 1 To », 2000 -> « 2 To », 500 -> « 500 Go »"""
-    if capacite_go >= 1000 and capacite_go % 1000 == 0:
-        return f"{capacite_go // 1000} To"
-    return f"{capacite_go} Go"
-
-
-def resumer_config(config, budget):
-    """Résumé point par point : [(libellé, texte), …]. Aucun chiffre ne vient de l'IA."""
-    cpu, gpu, ram = config["cpu"], config["gpu"], config["ram"]
-    alim, stockage = config["alimentation"], config["stockage"]
-    points = [("Processeur", f"{cpu['modele']}, {cpu['coeurs']} cœurs / {cpu['threads']} threads")]
-
-    if est_gpu_integree(gpu):
-        points.append(("Carte graphique", "intégrée au processeur (pas de carte séparée)"))
-    else:
-        points.append(("Carte graphique", f"{gpu['chipset']}, {gpu['vram_go']} Go de mémoire vidéo"))
-
-    par_barrette = ram["capacite_go"] // ram["nb_barrettes"]
-    points.append(("Mémoire", f"{ram['capacite_go']} Go {ram['type_ram']} "
-                              f"({ram['nb_barrettes']} × {par_barrette} Go)"))
-
-    conso = consommation_estimee(config)
-    marge = ("marge confortable" if alim["puissance_w"] >= MARGE_CONFORTABLE * conso
-             else "marge suffisante")
-    points.append(("Alimentation", f"{alim['puissance_w']} W, {alim['certification']}, pour une "
-                                   f"consommation estimée à {conso} W ({marge})"))
-
-    type_stockage = TYPES_STOCKAGE.get(stockage["type"], stockage["type"])
-    points.append(("Stockage", f"{type_stockage} {taille_stockage(stockage['capacite_go'])}"))
-
-    total = prix_total(config)
-    reste = budget - total
-    fin = f"il te reste {reste} €" if reste > 0 else "budget utilisé en entier"
-    points.append(("Budget", f"{total} € sur {budget} €, {fin}"))
-    return points
 
 
 def en_bref(config, budget):

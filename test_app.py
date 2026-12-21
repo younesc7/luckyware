@@ -177,24 +177,7 @@ def test_changer_d_usage_avec_une_phrase_garde_la_phrase(appli):
     assert "J'ai retenu : **carte graphique Nvidia**." in textes_de_lucky(appli)[-1]
 
 
-# --- Ordre d'affichage : accroche, tableau, « En bref », « À savoir » ---
-
-def test_ordre_d_affichage_du_resultat(appli):
-    jusqu_aux_precisions(appli)
-    ecrire(appli, "non")
-    textes = [m.value for m in appli.markdown]
-    accroche = textes.index("*Explication de test.*")
-    en_bref = textes.index("### En bref")
-    assert accroche < en_bref
-    assert "Pourquoi cette config ?" not in " ".join(textes)
-    resume = textes[en_bref + 1]
-    for libelle in ("Processeur", "Carte graphique", "Mémoire", "Alimentation",
-                    "Stockage", "Budget"):
-        assert f"- **{libelle}** :" in resume
-    if "### À savoir" in textes:
-        assert en_bref < textes.index("### À savoir")
-    assert len(appli.table) > 0
-
+# --- Ordre d'affichage : explication, tableau, « En bref », « À savoir » ---
 
 def elements_dans_l_ordre(noeud):
     """Tous les éléments de la page, dans l'ordre d'affichage."""
@@ -203,15 +186,38 @@ def elements_dans_l_ordre(noeud):
         yield from elements_dans_l_ordre(enfant)
 
 
-def test_le_tableau_est_entre_l_accroche_et_le_resume(appli):
-    jusqu_aux_precisions(appli)
+def test_ordre_explication_tableau_en_bref_a_savoir(appli):
+    jusqu_aux_precisions(appli, f"{ia.BUDGET_MINIMUM} €")  # petite config : points À savoir
     ecrire(appli, "non")
     ordre = []
     for element in elements_dans_l_ordre(appli.main):
         if element.type == "table":
             ordre.append("tableau")
-        elif element.type == "markdown" and element.value == "*Explication de test.*":
-            ordre.append("accroche")
-        elif element.type == "markdown" and element.value == "### En bref":
+        elif element.type == "markdown" and element.value == "Explication de test.":
+            ordre.append("explication")
+        elif element.type == "markdown" and element.value == "**En bref**":
             ordre.append("en bref")
-    assert ordre == ["accroche", "tableau", "en bref"]
+        elif element.type == "markdown" and element.value == "### À savoir":
+            ordre.append("à savoir")
+    assert ordre == ["explication", "tableau", "en bref", "à savoir"]
+
+
+def test_explication_en_texte_normal_et_en_bref_sans_nom_de_modele(appli):
+    jusqu_aux_precisions(appli)
+    ecrire(appli, "non")
+    textes = [m.value for m in appli.markdown]
+    assert "Explication de test." in textes
+    assert "*Explication de test.*" not in textes
+    assert "Pourquoi cette config ?" not in " ".join(textes)
+    liste = textes[textes.index("**En bref**") + 1]
+    for libelle in ("Processeur", "Carte graphique", "Alimentation", "Budget"):
+        assert f"- **{libelle}** :" in liste
+    assert ia.noms_cites(liste) == set()
+
+
+def test_en_bref_affiche_en_plus_petit_et_plus_discret(appli):
+    style = next(m.value for m in appli.markdown if "<style>" in m.value)
+    regle = style[style.index('[class*="st-key-en-bref"] p'):]
+    regle = regle[:regle.index("}")]
+    assert "font-size: 0.85rem" in regle
+    assert "color: #7A6650" in regle

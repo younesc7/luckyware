@@ -6,7 +6,7 @@ import streamlit as st
 
 from ia import (proposer, points_attention, message_budget_insuffisant, BUDGET_MINIMUM,
                 BUDGET_MINIMUM_SANS_CARTE,
-                extraire_contraintes, decrire_contraintes, minimum_pour, resumer_config)
+                extraire_contraintes, decrire_contraintes, minimum_pour, en_bref)
 from regles import prix_total, est_gpu_integree
 
 ASSETS = Path(__file__).parent / "assets"
@@ -148,6 +148,14 @@ STYLE = """
   font-family: Georgia, serif; font-size: 22px; font-weight: 700; color: var(--brun);
   text-shadow: 0 1px 0 #fff; margin: 6px 0 2px;
 }
+/* « En bref » : plus petit et plus discret que l'explication */
+[class*="st-key-en-bref"] {
+  border-top: 1px dashed #DCCFB4; padding-top: 6px; gap: 0.2rem;
+}
+[class*="st-key-en-bref"] p, [class*="st-key-en-bref"] li {
+  font-size: 0.85rem; line-height: 1.45; color: #7A6650; margin-bottom: 0;
+}
+[class*="st-key-en-bref"] strong { color: #6B5842; }
 /* Points d'attention : petite étiquette papier jaune (couleurs fournies par le thème) */
 .stApp [data-testid="stAlert"] > div {
   border: 1px solid #E5C77E; border-left: 5px solid var(--couture);
@@ -363,7 +371,7 @@ def chercher():
         "config": config,
         "explication": explication,
         "points": points_attention(config, s.profil),
-        "resume": resumer_config(config, s.budget),
+        "en_bref": en_bref(config, s.budget),
     })
     s.humeur = "content"
 
@@ -414,9 +422,9 @@ def afficher_message(i, msg, humeur=None):
         st.markdown(msg["texte"])
         if "config" in msg:
             config = msg["config"]
-            # 1. Phrase d'accroche (écrite par l'IA, vérifiée par le code)
+            # 1. Explication : l'IA reformule les raisons calculées par le code
             if msg.get("explication"):
-                st.markdown(f"*{msg['explication']}*")
+                st.markdown(msg["explication"])
             # 2. Tableau des composants
             st.table([
                 {"Catégorie": LIBELLES[cat],
@@ -427,11 +435,12 @@ def afficher_message(i, msg, humeur=None):
             ])
             st.markdown(f'<div class="recap-prix">Total : {prix_total(config)} €</div>',
                         unsafe_allow_html=True)
-            # 3. Résumé point par point (écrit par le code, à partir du catalogue)
-            if msg.get("resume"):
-                st.markdown("### En bref")
-                st.markdown("\n".join(f"- **{libelle}** : {texte}"
-                                       for libelle, texte in msg["resume"]))
+            # 3. « En bref » : ce que le tableau ne montre pas (petit et discret)
+            if msg.get("en_bref"):
+                with st.container(key=f"en-bref-{i}"):
+                    st.markdown("**En bref**")
+                    st.markdown("\n".join(f"- **{libelle}** : {texte}"
+                                           for libelle, texte in msg["en_bref"]))
             # 4. Points à surveiller
             if msg["points"]:
                 st.markdown("### À savoir")

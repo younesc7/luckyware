@@ -211,69 +211,9 @@ def test_retire_aussi_les_equivalents_de_sans_compromis():
     assert retirer_sans_compromis(texte, POINTS) == "Le Ryzen 5 8500G suffit pour tes mails."
 
 
-# --- Résumé « En bref » (écrit par le code) ---
-from ia import resumer_config, taille_stockage
-from regles import prix_total
-
-
-def _resume(config, budget):
-    return dict(resumer_config(config, budget))
-
-
-def test_resume_un_point_par_composant_important_dans_l_ordre():
-    libelles = [libelle for libelle, _ in resumer_config(_config("cpu15", "gpu03"), 1000)]
-    assert libelles == ["Processeur", "Carte graphique", "Mémoire", "Alimentation",
-                        "Stockage", "Budget"]
-
-
-def test_resume_reprend_les_chiffres_du_catalogue():
-    config = _config("cpu15", "gpu03")  # i5-12400 + RTX 5060 Ti 16 Go
-    resume = _resume(config, 1000)
-    assert resume["Processeur"] == "Core i5-12400, 6 cœurs / 12 threads"
-    assert resume["Carte graphique"] == "RTX 5060 Ti, 16 Go de mémoire vidéo"
-    assert resume["Mémoire"] == "32 Go DDR4 (2 × 16 Go)"
-    assert resume["Stockage"] == "SSD NVMe 1 To"
-
-
-def test_resume_puce_integree():
-    resume = _resume(_config("cpu14", None), 600)
-    assert resume["Carte graphique"] == "intégrée au processeur (pas de carte séparée)"
-
-
-def test_resume_marge_de_l_alimentation():
-    # 550 W pour 60 + 100 = 160 W estimés : marge confortable
-    assert _resume(_config("cpu14", None), 600)["Alimentation"] == (
-        "550 W, 80+ Bronze, pour une consommation estimée à 160 W (marge confortable)")
-    # 550 W pour 65 + 263 + 100 = 428 W : marge suffisante (550 < 1,5 x 428)
-    config = _config("cpu15", "gpu08")
-    assert _resume(config, 2000)["Alimentation"].endswith("428 W (marge suffisante)")
-
-
-def test_resume_reste_du_budget():
-    config = _config("cpu14", None)
-    total = prix_total(config)
-    assert _resume(config, total + 40)["Budget"] == f"{total} € sur {total + 40} €, il te reste 40 €"
-    assert _resume(config, total)["Budget"] == f"{total} € sur {total} €, budget utilisé en entier"
-
-
-def test_resume_stockage_sata_et_petite_capacite():
-    config = _config("cpu14", None)
-    config["stockage"] = trouver(_CAT, "stockage", "sto05")  # MX500 1 To SATA
-    assert _resume(config, 1000)["Stockage"] == "SSD SATA 1 To"
-    config["stockage"] = trouver(_CAT, "stockage", "sto04")  # NV3 500 Go
-    assert _resume(config, 1000)["Stockage"] == "SSD NVMe 500 Go"
-    config["stockage"] = trouver(_CAT, "stockage", "sto06")  # Barracuda 2 To
-    assert _resume(config, 1000)["Stockage"] == "disque dur 2 To"
-
-
-def test_taille_stockage():
-    assert taille_stockage(1000) == "1 To"
-    assert taille_stockage(2000) == "2 To"
-    assert taille_stockage(500) == "500 Go"
-
-
 # --- Raisons du choix (calculées par le code, sans Ollama) ---
 from ia import raisons_du_choix, marge_alimentation
+from regles import prix_total
 
 
 def _raisons(config, budget, profil, contraintes=None):

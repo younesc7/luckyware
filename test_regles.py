@@ -188,3 +188,59 @@ def test_budget_respecte():
 def test_budget_depasse():
     config = config_complete(CONFIG_VALIDE_IDS)
     assert len(valider_config(config, budget=1000)) == 1
+
+
+# --- Puce graphique intégrée (PC sans carte graphique) ---
+from regles import GPU_INTEGREE, est_gpu_integree, verifier_puce_graphique
+
+CONFIG_BUREAUTIQUE_IDS = {
+    "cpu": "cpu14",          # Core i3-12100, avec puce intégrée
+    "carte_mere": "cm14",
+    "ram": "ram01",
+    "alimentation": "psu01",
+    "boitier": "box06",
+    "stockage": "sto01",
+    "refroidissement": "ref01",
+}
+
+
+def config_sans_carte_graphique(cpu="cpu14", carte_mere="cm14"):
+    ids = dict(CONFIG_BUREAUTIQUE_IDS, cpu=cpu, carte_mere=carte_mere)
+    config = config_complete(ids)
+    config["gpu"] = GPU_INTEGREE
+    return config
+
+
+def test_bureautique_sans_carte_graphique_valide():
+    assert valider_config(config_sans_carte_graphique()) == []
+
+
+def test_sans_carte_graphique_avec_processeur_sans_puce_integree_invalide():
+    config = config_sans_carte_graphique(cpu="cpu08")  # Core i5-12400F : pas de puce
+    erreurs = valider_config(config)
+    assert len(erreurs) == 1
+    assert "puce graphique intégrée" in erreurs[0]
+
+
+def test_verifier_puce_graphique_ignore_les_vraies_cartes():
+    config = config_complete(CONFIG_VALIDE_IDS)
+    config["cpu"] = comp("cpu", "cpu08")  # sans puce, mais avec une vraie carte : OK
+    assert verifier_puce_graphique(config) == []
+
+
+def test_alimentation_et_boitier_marchent_sans_carte_graphique():
+    config = config_sans_carte_graphique()
+    assert verifier_alimentation(config) == []
+    assert verifier_boitier(config) == []
+
+
+def test_puce_integree_compte_0_euro():
+    config = config_sans_carte_graphique()
+    assert prix_total(config) == sum(
+        comp(cat, i)["prix_eur"] for cat, i in CONFIG_BUREAUTIQUE_IDS.items()
+    )
+
+
+def test_est_gpu_integree():
+    assert est_gpu_integree(GPU_INTEGREE)
+    assert not est_gpu_integree(comp("gpu", "gpu01"))

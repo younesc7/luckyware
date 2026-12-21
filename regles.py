@@ -100,6 +100,40 @@ def verifier_refroidissement(config):
     return erreurs
 
 
+# Pièce spéciale « pas de carte graphique » : l'affichage passe par la puce
+# intégrée au processeur. Elle garde la case « gpu » de la config (0 €, 0 W,
+# 0 mm), donc les autres vérifications (alimentation, boîtier, prix) marchent.
+GPU_INTEGREE = {
+    "id": "igpu",
+    "marque": "",
+    "fabricant": "intégrée",
+    "modele": "intégrée au processeur",
+    "prix_eur": 0,
+    "chipset": "intégrée",
+    "vram_go": 0,
+    "tdp_w": 0,
+    "longueur_mm": 0,
+    "alim_conseillee_w": 0,
+    "perf_score": 0,
+}
+
+
+def est_gpu_integree(gpu):
+    return gpu.get("id") == GPU_INTEGREE["id"]
+
+
+def verifier_puce_graphique(config):
+    """Sans carte graphique, le processeur doit avoir une puce graphique intégrée."""
+    erreurs = []
+    cpu = config["cpu"]
+    if est_gpu_integree(config["gpu"]) and cpu["igpu"] != "oui":
+        erreurs.append(
+            f"Pas de carte graphique, et le processeur {cpu['modele']} n'a pas de "
+            "puce graphique intégrée : le PC n'aurait pas d'affichage."
+        )
+    return erreurs
+
+
 CATEGORIES_OBLIGATOIRES = [
     "cpu", "carte_mere", "ram", "gpu",
     "alimentation", "boitier", "stockage", "refroidissement",
@@ -116,6 +150,7 @@ def valider_config(config, budget=None):
     erreurs += verifier_alimentation(config)
     erreurs += verifier_boitier(config)
     erreurs += verifier_refroidissement(config)
+    erreurs += verifier_puce_graphique(config)
     if budget is not None:
         erreurs += verifier_budget(config, budget)
     return erreurs

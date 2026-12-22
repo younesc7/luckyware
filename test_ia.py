@@ -275,9 +275,18 @@ def test_raison_alimentation_et_budget():
         f"Ton budget de {total} € est utilisé en entier.")
 
 
+# Carte d'exemple fixe (copie d'une ancienne carte du catalogue) : 263 W
+EXEMPLE_RX_7800_XT = {
+    "id": "exemple", "marque": "Sapphire", "fabricant": "AMD", "modele": "Pulse RX 7800 XT",
+    "prix_eur": 500, "chipset": "RX 7800 XT", "vram_go": 16, "tdp_w": 263,
+    "longueur_mm": 280, "alim_conseillee_w": 700, "perf_score": 68,
+}
+
+
 def test_marge_alimentation():
+    avec_carte = dict(_config("cpu15", "gpu08"), gpu=EXEMPLE_RX_7800_XT)
     assert marge_alimentation(_config("cpu14", None)) == (160, "marge confortable")
-    assert marge_alimentation(_config("cpu15", "gpu08")) == (428, "marge suffisante")
+    assert marge_alimentation(avec_carte) == (428, "marge suffisante")
 
 
 # --- Explication : garde-fou (sans Ollama) ---

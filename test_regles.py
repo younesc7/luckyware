@@ -16,6 +16,29 @@ def comp(categorie, id_composant):
     return trouver(CATALOGUE, categorie, id_composant)
 
 
+# Composants d'exemple fixes : copies d'anciennes pièces du catalogue. Les tests qui
+# vérifient un chiffre précis les utilisent, pour ne pas dépendre de data/.
+EXEMPLE_RTX_4070_SUPER = {
+    "id": "exemple", "marque": "MSI", "fabricant": "Nvidia", "modele": "RTX 4070 Super Ventus 2X",
+    "prix_eur": 600, "chipset": "RTX 4070 Super", "vram_go": 12, "tdp_w": 220,
+    "longueur_mm": 242, "alim_conseillee_w": 650, "perf_score": 70,
+}
+EXEMPLE_RTX_5080_LONGUE = {
+    "id": "exemple", "marque": "ASUS", "fabricant": "Nvidia", "modele": "ROG Strix RTX 5080",
+    "prix_eur": 1300, "chipset": "RTX 5080", "vram_go": 16, "tdp_w": 360,
+    "longueur_mm": 357, "alim_conseillee_w": 850, "perf_score": 90,
+}
+EXEMPLE_CARTE_MERE_AM4 = {
+    "id": "exemple", "marque": "MSI", "modele": "B450 Tomahawk Max II", "prix_eur": 95,
+    "socket": "AM4", "chipset": "B450", "type_ram": "DDR4", "slots_ram": 4, "format": "ATX",
+    "m2_slots": 2,
+}
+EXEMPLE_ALIM_550W = {
+    "id": "exemple", "marque": "Corsair", "modele": "CV550", "prix_eur": 55,
+    "puissance_w": 550, "certification": "80+ Bronze", "modulaire": "non",
+}
+
+
 def test_socket_compatible():
     config = {"cpu": comp("cpu", "cpu03"), "carte_mere": comp("carte_mere", "cm05")}
     assert verifier_socket(config) == []
@@ -100,7 +123,8 @@ def test_carte_atx_dans_boitier_matx_refusee():
 
 
 def test_rtx_5080_trop_longue_pour_le_boitier_north():
-    config = faire_config_boitier("cm05", "gpu10", "ref02", "box04")
+    config = dict(faire_config_boitier("cm05", "gpu10", "ref02", "box04"),
+                  gpu=EXEMPLE_RTX_5080_LONGUE)
     assert len(verifier_boitier(config)) == 1
 
 
@@ -163,13 +187,12 @@ def test_prix_total():
 def test_config_pleine_d_erreurs():
     ids = dict(CONFIG_VALIDE_IDS)
     ids.update({
-        "carte_mere": "cm01",
-        "gpu": "gpu10",
-        "alimentation": "psu01",
         "boitier": "box04",
         "refroidissement": "ref04",
     })
-    erreurs = valider_config(config_complete(ids))
+    config = dict(config_complete(ids), carte_mere=EXEMPLE_CARTE_MERE_AM4,
+                  gpu=EXEMPLE_RTX_5080_LONGUE, alimentation=EXEMPLE_ALIM_550W)
+    erreurs = valider_config(config)
     assert len(erreurs) == 6
 
 
@@ -296,7 +319,8 @@ from regles import consommation_estimee, CONSO_AUTRES_W
 
 
 def test_consommation_estimee():
-    config = faire_config_alim("cpu03", "gpu04", "psu03")  # 65 W + 220 W + 100 W
+    config = dict(faire_config_alim("cpu03", "gpu04", "psu03"),
+                  gpu=EXEMPLE_RTX_4070_SUPER)  # 65 W + 220 W + 100 W
     assert consommation_estimee(config) == 65 + 220 + CONSO_AUTRES_W
 
 

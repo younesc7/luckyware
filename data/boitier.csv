@@ -1,7 +1,7 @@
 id,marque,modele,prix_eur,formats_supportes,gpu_max_mm,cooler_max_mm
-box01,Fractal Design,Pop Air,90,ATX|mATX|ITX,405,170
-box02,NZXT,H5 Flow,100,ATX|mATX|ITX,365,165
-box03,Corsair,4000D Airflow,105,ATX|mATX|ITX,360,170
+box01,Fractal Design,Pop Air RGB TG,120,ATX|mATX|ITX,405,170
+box02,NZXT,H5 Flow 2024,78,ATX|mATX|ITX,410,170
+box03,Corsair,Frame 4000D,90,ATX|mATX|ITX,430,170
 box04,Fractal Design,North,150,ATX|mATX|ITX,355,170
 box05,be quiet!,Pure Base 500,100,ATX|mATX|ITX,369,190
-box06,Cooler Master,MasterBox Q300L,55,mATX|ITX,360,159
+box06,Darkflash,M305 Mesh,40,mATX|ITX,300,160

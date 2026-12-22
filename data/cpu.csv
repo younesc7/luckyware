@@ -1,7 +1,7 @@
 id,marque,modele,prix_eur,socket,coeurs,threads,tdp_w,type_ram,igpu,perf_score
 cpu01,AMD,Ryzen 5 5600,125,AM4,6,12,65,DDR4,non,55
 cpu02,AMD,Ryzen 7 5800X3D,410,AM4,8,16,105,DDR4,non,72
-cpu03,AMD,Ryzen 5 7600,190,AM5,6,12,65,DDR5,oui,65
+cpu03,AMD,Ryzen 5 7500F,190,AM5,6,12,65,DDR5,non,63
 cpu04,AMD,Ryzen 5 9600X,230,AM5,6,12,65,DDR5,oui,72
 cpu05,AMD,Ryzen 7 9700X,290,AM5,8,16,65,DDR5,oui,78
 cpu06,AMD,Ryzen 7 7800X3D,380,AM5,8,16,120,DDR5,oui,88

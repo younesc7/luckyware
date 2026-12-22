@@ -1,7 +1,7 @@
 id,marque,modele,prix_eur,type,capacite_go
 sto01,Kingston,NV3 1To,170,NVMe,1000
-sto02,WD,Blue SN580 1To,80,NVMe,1000
-sto03,Samsung,990 EVO Plus 2To,170,NVMe,2000
+sto02,Patriot,P410 1To,180,NVMe,1000
+sto03,Kingston,NV3 2To,290,NVMe,2000
 sto04,Kingston,NV3 500Go,45,NVMe,500
-sto05,Crucial,MX500 1To,85,SATA,1000
+sto05,Patriot,P210 1To,180,SATA,1000
 sto06,Seagate,Barracuda 2To,60,HDD,2000

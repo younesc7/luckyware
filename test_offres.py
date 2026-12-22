@@ -1,11 +1,16 @@
 """Tests des offres des boutiques (data/offres.csv), sans réseau ni Ollama."""
+import importlib.util
 from datetime import date
+from pathlib import Path
+
+import pytest
 
 from catalogue import (age_offre, appliquer_offres, charger_catalogue, charger_offres,
                        mention_prix, prix_anciens, est_un_exemple, lire_date,
                        lire_lignes_offres, lire_prix, verifier_offres)
+from catalogue_exemple import CATALOGUE_EXEMPLE
 
-CATALOGUE = charger_catalogue()
+CATALOGUE = CATALOGUE_EXEMPLE
 AUJOURD_HUI = date(2026, 12, 21)
 
 
@@ -17,6 +22,7 @@ def ligne(**changements):
 
 def test_le_vrai_fichier_offres_est_valide():
     """Si ce test échoue, lance verif_offres.py pour voir la ligne à corriger."""
+    CATALOGUE = charger_catalogue()  # contrôle du vrai fichier : ids du vrai catalogue
     assert verifier_offres(lire_lignes_offres(), CATALOGUE) == []
 
 
@@ -142,8 +148,20 @@ def test_le_moteur_utilise_le_prix_des_offres():
     assert prix_total(config) == sum(c["offre"]["prix_eur"] for c in config.values())
 
 
-def test_ia_utilise_le_catalogue_avec_offres():
-    import ia
+@pytest.fixture
+def moteur_reel(monkeypatch):
+    """Le module ia tel que l'appli le charge : vrai catalogue et vraies offres."""
+    import generateur
+    monkeypatch.delenv("LUCKYWARE_OFFRES", raising=False)
+    monkeypatch.setattr(generateur, "budget_minimum", lambda *args, **kwargs: 0)  # plus rapide
+    spec = importlib.util.spec_from_file_location("ia_reel", Path(__file__).with_name("ia.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_ia_utilise_le_catalogue_avec_offres(moteur_reel):
+    ia, CATALOGUE = moteur_reel, charger_catalogue()
     assert ia.CATALOGUE == appliquer_offres(CATALOGUE, charger_offres(CATALOGUE))
 
 

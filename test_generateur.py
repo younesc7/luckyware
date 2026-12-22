@@ -1,10 +1,10 @@
-from catalogue import charger_catalogue
+from catalogue_exemple import CATALOGUE_EXEMPLE
 from generateur import (
     generer_configs, meilleures_configs, budget_minimum, filtrer_catalogue,
 )
 from regles import valider_config, prix_total
 
-CATALOGUE = charger_catalogue()
+CATALOGUE = CATALOGUE_EXEMPLE
 
 
 def test_toutes_les_configs_sont_valides_et_sous_le_budget():

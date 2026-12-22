@@ -8,10 +8,10 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 import ia
-from catalogue import charger_catalogue
-from generateur import budget_minimum, filtrer_catalogue, meilleures_configs
+from catalogue_exemple import CATALOGUE_EXEMPLE
+from generateur import filtrer_catalogue, meilleures_configs
 
-CATALOGUE = ia.CATALOGUE
+CATALOGUE = CATALOGUE_EXEMPLE
 NVIDIA = {"marque_gpu": "Nvidia"}
 
 
@@ -98,16 +98,9 @@ def test_sans_precisions_pas_de_phrase_retenu(appli):
 
 
 @pytest.fixture
-def catalogue_sans_offres(monkeypatch):
-    """Données de départ : le catalogue de base, indépendant des prix de data/offres.csv."""
-    base = charger_catalogue()
-    monkeypatch.setitem(globals(), "CATALOGUE", base)
-    monkeypatch.setattr(ia, "CATALOGUE", base)
-    monkeypatch.setattr(ia, "BUDGET_MINIMUM", budget_minimum(base))
-    monkeypatch.setattr(ia, "BUDGET_MINIMUM_SANS_CARTE", budget_minimum(base, gpu_integree=True))
-    ia._minimum_filtre.cache_clear()  # minimums calculés avec les vrais prix
-    yield
-    ia._minimum_filtre.cache_clear()
+def catalogue_sans_offres():
+    """Données de départ : le catalogue d'exemple, sans aucune offre (voir conftest.py)."""
+    assert ia.CATALOGUE == CATALOGUE_EXEMPLE
 
 
 def test_budget_trop_juste_pour_les_criteres_propose_le_minimum_avec_criteres(

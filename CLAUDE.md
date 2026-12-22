@@ -9,6 +9,7 @@ SaaS d'aide à l'achat de composants PC. Prototype local : Python + Streamlit + 
 - Tu peux modifier regles.py, generateur.py, ia.py, catalogue.py et data/, mais uniquement pour la tâche demandée.
 - Principe du moteur : le code calcule les faits (compatibilité, budget, prix) ; l'IA (Ollama) ne fait que choisir parmi des configs déjà valides, interpréter du texte et rédiger l'explication.
 - Tests : ne supprime ni ne modifie jamais un test existant. Ajoute des tests pour chaque nouvelle fonction.
+- Aucun test ne doit dépendre des prix ou caractéristiques réels du catalogue : utilise des composants d'exemple fixes, définis dans les tests (`catalogue_exemple.py`, chargé par `conftest.py`). Ne mets pas ce catalogue d'exemple à jour avec les vrais prix. Seuls les contrôles de la forme des fichiers de data/ (colonnes, liens, identifiants) lisent les vraies données.
 - Lance `pytest` après chaque changement : tous les tests doivent passer.
 - Petites étapes testables. Commit après chaque étape qui marche.
 - Reste sur la branche active et ne fusionne rien : l'utilisateur s'en occupe.

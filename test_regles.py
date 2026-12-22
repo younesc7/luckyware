@@ -1,4 +1,5 @@
-from catalogue import charger_catalogue, trouver
+from catalogue import trouver
+from catalogue_exemple import CATALOGUE_EXEMPLE
 from regles import (
     verifier_socket,
     verifier_ram,
@@ -9,7 +10,7 @@ from regles import (
     prix_total,
 )
 
-CATALOGUE = charger_catalogue()
+CATALOGUE = CATALOGUE_EXEMPLE
 
 
 def comp(categorie, id_composant):

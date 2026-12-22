@@ -147,11 +147,12 @@ def test_message_d_echec_donne_le_minimum_de_l_usage():
 
 
 # --- PC sans carte graphique et processeur d'entrée de gamme ---
-from catalogue import charger_catalogue, trouver
+from catalogue import trouver
+from catalogue_exemple import CATALOGUE_EXEMPLE
 from regles import GPU_INTEGREE
 from ia import points_attention, decrire_composant, retirer_cartes_inventees, EXPLICATION_SANS_CARTE
 
-_CAT = charger_catalogue()
+_CAT = CATALOGUE_EXEMPLE
 
 
 def _config(cpu, gpu):

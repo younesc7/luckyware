@@ -59,7 +59,10 @@ def generer_configs(catalogue, budget, gpu_integree=False):
             if s["capacite_go"] >= 1000 and s["type"] in ("NVMe", "SATA")
         ),
         key=lambda s: s["prix_eur"],
+        default=None,
     )
+    if stockage is None:  # aucun SSD d'au moins 1 To : aucun PC complet possible
+        return []
     configs = []
     for cpu in catalogue["cpu"]:
         for carte in catalogue["carte_mere"]:

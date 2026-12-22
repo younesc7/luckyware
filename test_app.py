@@ -318,3 +318,13 @@ def test_la_puce_integree_garde_le_tiret(appli, catalogue_sans_offres):
     assert tableau.loc["Carte graphique", "Composant"] == "Intégrée au processeur"
     assert tableau.loc["Carte graphique", "Boutique"] == "—"
     assert tableau.loc["Processeur", "Boutique"] == "prix non vérifié"
+
+
+def test_budget_trop_bas_sans_aucune_carte_graphique_verifiee(appli, monkeypatch):
+    """Aucun PC avec carte possible : Lucky ne parle que de la bureautique (pas de « None »)."""
+    monkeypatch.setattr(ia, "BUDGET_MINIMUM", None)
+    ecrire(appli, f"{ia.BUDGET_MINIMUM_SANS_CARTE - 1} €")
+    dernier = textes_de_lucky(appli)[-1].replace("\u202f", "")
+    assert not appli.exception
+    assert f"{ia.BUDGET_MINIMUM_SANS_CARTE} €" in dernier
+    assert "None" not in dernier and "avec une carte graphique" not in dernier

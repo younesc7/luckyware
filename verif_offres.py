@@ -4,7 +4,8 @@ r"""Vérifie data/offres.csv. À lancer après chaque modification du fichier :
 """
 import sys
 
-from catalogue import (FICHIER_OFFRES, charger_catalogue, colonnes_manquantes, est_un_exemple,
+from catalogue import (FICHIER_OFFRES, appliquer_offres, charger_catalogue, charger_offres,
+                       colonnes_manquantes, composants_sans_offre, est_un_exemple,
                        est_un_tiers, lire_lignes_offres, verifier_offres)
 
 lignes = lire_lignes_offres()
@@ -14,9 +15,16 @@ print(f"{FICHIER_OFFRES.name} : {len(lignes) - exemples - tiers} offre(s) de bou
       f"{tiers} offre(s) de vendeur tiers ignorée(s), "
       f"{exemples} ligne(s) d'exemple ignorée(s).")
 
+# Mode « prix vérifiés uniquement » : ces composants sont invisibles pour Lucky
+catalogue = charger_catalogue()
+sans_offre = composants_sans_offre(appliquer_offres(catalogue, charger_offres(catalogue)))
+print(f"{len(sans_offre)} composant(s) sans offre valide, donc jamais proposé(s) par Lucky.")
+for categorie, c in sans_offre:
+    print(f"  - {c['id']} ({categorie}) : {c['marque']} {c['modele']}")
+
 problemes = [f"Colonne « {colonne} » absente de la première ligne."
              for colonne in colonnes_manquantes()]
-problemes += verifier_offres(lignes, charger_catalogue())
+problemes += verifier_offres(lignes, catalogue)
 if problemes:
     print(f"\n{len(problemes)} problème(s) à corriger :")
     for probleme in problemes:

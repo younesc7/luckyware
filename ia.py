@@ -5,7 +5,8 @@ from functools import lru_cache
 
 import ollama
 
-from catalogue import charger_catalogue, charger_offres, appliquer_offres, FICHIER_OFFRES
+from catalogue import (charger_catalogue, charger_offres, appliquer_offres, garder_verifies,
+                       FICHIER_OFFRES)
 from generateur import (
     meilleures_configs, budget_minimum, filtrer_catalogue, gpu_integree_permise,
 )
@@ -13,13 +14,19 @@ from regles import prix_total, est_gpu_integree, consommation_estimee
 
 MODELE = "qwen3.5:9b"
 # Catalogue utilisé par le moteur : chaque composant prend le prix de sa meilleure
-# offre (data/offres.csv), sinon il garde le prix du catalogue.
+# offre (data/offres.csv).
 # LUCKYWARE_OFFRES permet d'utiliser un autre fichier d'offres (pour les essais).
 _CATALOGUE_DE_BASE = charger_catalogue()
 CATALOGUE = appliquer_offres(
     _CATALOGUE_DE_BASE,
     charger_offres(_CATALOGUE_DE_BASE, os.environ.get("LUCKYWARE_OFFRES", FICHIER_OFFRES)),
 )
+# Mode « prix vérifiés uniquement », toujours actif dans l'appli : un composant sans
+# offre n'est jamais proposé, et ne compte pas dans les budgets minimums ci-dessous.
+# LUCKYWARE_PRIX_VERIFIES=non le coupe (utilisé par les tests, qui n'ont pas d'offres).
+PRIX_VERIFIES_UNIQUEMENT = os.environ.get("LUCKYWARE_PRIX_VERIFIES", "oui").strip().lower() != "non"
+if PRIX_VERIFIES_UNIQUEMENT:
+    CATALOGUE = garder_verifies(CATALOGUE)
 # Calculé une seule fois au démarrage, à partir du catalogue (None si aucun PC possible)
 BUDGET_MINIMUM = budget_minimum(CATALOGUE)  # PC avec carte graphique (tous les usages)
 # PC sans carte graphique (bureautique) : c'est le minimum le plus bas du catalogue

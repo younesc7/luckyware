@@ -272,9 +272,12 @@ def traiter(texte):
                 dire(message_budget_insuffisant(profil=s.profil), "oups",
                      budget_conseille=minimum_pour(profil=s.profil))
             else:
+                # None : aucun PC avec carte graphique n'est possible avec ce catalogue
+                avec_carte = ("" if BUDGET_MINIMUM is None else
+                              f", et **{euros(BUDGET_MINIMUM)}** avec une carte graphique "
+                              "(jeu, montage…)")
                 dire(f"Avec ce catalogue, il faut au moins **{euros(BUDGET_MIN)}** pour un PC "
-                     "complet (en bureautique, sans carte graphique), et "
-                     f"**{euros(BUDGET_MINIMUM)}** avec une carte graphique (jeu, montage…). "
+                     f"complet (en bureautique, sans carte graphique){avec_carte}. "
                      f"Veux-tu essayer avec {euros(BUDGET_MIN)} ?", "oups",
                      budget_conseille=BUDGET_MIN)
             return

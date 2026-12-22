@@ -270,3 +270,94 @@ def test_puce_integree_jamais_comptee_comme_prix_non_verifie():
     config = dict(config_avec({cat: offre(50) for cat in toutes}), gpu=GPU_INTEGREE)
     assert prix_non_verifies(config) == []
     assert "sans offre" not in mention_prix(config)
+
+
+# --- Mode « prix vérifiés uniquement » ---
+from catalogue import composants_sans_offre, garder_verifies
+
+# Un petit PC complet par catégorie : assez pour monter une config, et rapide à calculer
+PIECES_VERIFIEES = ("cpu14", "cm14", "ram01", "gpu07", "psu01", "box05", "sto01", "ref02")
+
+
+def offres_pour(ids, prix=100):
+    return {i: [offre(prix)] for i in ids}
+
+
+def charger_ia(monkeypatch, offres, reglage=None):
+    """Charge ia.py à neuf, comme l'appli, avec le catalogue d'exemple et ces offres."""
+    import catalogue
+    if reglage is None:
+        monkeypatch.delenv("LUCKYWARE_PRIX_VERIFIES", raising=False)
+    else:
+        monkeypatch.setenv("LUCKYWARE_PRIX_VERIFIES", reglage)
+    monkeypatch.setattr(catalogue, "charger_catalogue", lambda: CATALOGUE_EXEMPLE)
+    monkeypatch.setattr(catalogue, "charger_offres", lambda *args, **kwargs: offres)
+    spec = importlib.util.spec_from_file_location("ia_verifie", Path(__file__).with_name("ia.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def ids_de(catalogue):
+    return {c["id"] for composants in catalogue.values() for c in composants}
+
+
+def test_garder_verifies_ne_garde_que_les_composants_avec_offre():
+    avec_offres = appliquer_offres(CATALOGUE, offres_pour(["gpu03", "cpu14"]))
+    verifies = garder_verifies(avec_offres)
+    assert ids_de(verifies) == {"gpu03", "cpu14"}
+    assert set(verifies) == set(CATALOGUE)           # les catégories vides restent présentes
+    assert ids_de(avec_offres) == ids_de(CATALOGUE)  # le catalogue d'origine est intact
+
+
+def test_composants_sans_offre():
+    tous = ids_de(CATALOGUE)
+    avec_offres = appliquer_offres(CATALOGUE, offres_pour(tous - {"gpu03", "cpu14"}))
+    assert [(cat, c["id"]) for cat, c in composants_sans_offre(avec_offres)] == [
+        ("cpu", "cpu14"), ("gpu", "gpu03")]
+    assert composants_sans_offre(appliquer_offres(CATALOGUE, offres_pour(tous))) == []
+
+
+def test_mode_actif_par_defaut(monkeypatch):
+    ia = charger_ia(monkeypatch, offres_pour(PIECES_VERIFIEES))
+    assert ia.PRIX_VERIFIES_UNIQUEMENT
+    assert ids_de(ia.CATALOGUE) == set(PIECES_VERIFIEES)
+    # Les minimums suivent : 8 pièces à 100 €, ou 7 sans carte graphique
+    assert (ia.BUDGET_MINIMUM, ia.BUDGET_MINIMUM_SANS_CARTE) == (800, 700)
+
+
+def test_le_reglage_non_coupe_le_mode(monkeypatch):
+    import generateur
+    monkeypatch.setattr(generateur, "budget_minimum", lambda *args, **kwargs: 0)  # plus rapide
+    ia = charger_ia(monkeypatch, offres_pour(PIECES_VERIFIEES), reglage="non")
+    assert not ia.PRIX_VERIFIES_UNIQUEMENT
+    assert ids_de(ia.CATALOGUE) == ids_de(CATALOGUE)
+
+
+def test_lucky_ne_propose_que_des_prix_verifies(monkeypatch):
+    # cpu08 et gpu01 ont aussi une offre ; tout le reste du catalogue n'en a pas
+    ia = charger_ia(monkeypatch, offres_pour(PIECES_VERIFIEES + ("cpu08", "gpu01")))
+    monkeypatch.setattr(ia, "choisir", lambda budget, profil, precisions, candidates: candidates[0])
+    monkeypatch.setattr(ia, "rediger_explication", lambda *args: "")
+    for profil in ("gaming", "creation", "bureautique", "polyvalent"):
+        config, _ = ia.proposer(5000, profil, contraintes={})
+        assert prix_non_verifies(config) == []
+
+
+def test_aucune_offre_message_clair_au_lieu_d_une_erreur(monkeypatch):
+    ia = charger_ia(monkeypatch, {})
+    assert ia.BUDGET_MINIMUM is None and ia.BUDGET_MINIMUM_SANS_CARTE is None
+    config, message = ia.proposer(1500, "gaming", contraintes={})
+    assert config is None
+    assert "aucun PC complet" in message and "None" not in message
+
+
+@pytest.mark.parametrize("categorie", list(CATALOGUE_EXEMPLE))
+def test_une_categorie_vide_ne_fait_pas_planter_le_moteur(categorie):
+    from generateur import budget_minimum, meilleures_configs
+    verifies = garder_verifies(appliquer_offres(CATALOGUE, offres_pour(PIECES_VERIFIEES)))
+    verifies[categorie] = []
+    assert budget_minimum(verifies) is None
+    assert meilleures_configs(verifies, 5000, "gaming") == []
+    # Sans carte graphique vérifiée, la bureautique reste possible (puce intégrée)
+    assert budget_minimum(verifies, gpu_integree=True) == (700 if categorie == "gpu" else None)

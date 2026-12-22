@@ -202,6 +202,22 @@ def appliquer_offres(catalogue, offres):
     return nouveau
 
 
+def garder_verifies(catalogue):
+    """Copie du catalogue avec seulement les composants qui ont une offre de boutique.
+
+    À appeler après appliquer_offres(). Une catégorie peut devenir vide : le moteur
+    ne trouve alors aucun PC. Le catalogue d'origine n'est pas modifié.
+    """
+    return {categorie: [c for c in composants if c.get("offre")]
+            for categorie, composants in catalogue.items()}
+
+
+def composants_sans_offre(catalogue):
+    """Composants sans aucune offre, donc jamais proposés : [(catégorie, composant)]."""
+    return [(categorie, c) for categorie, composants in catalogue.items()
+            for c in composants if not c.get("offre")]
+
+
 LIMITE_JOURS = 30  # au-delà, un prix relevé à la main peut avoir changé
 
 

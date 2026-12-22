@@ -8,7 +8,7 @@ from ia import (proposer, points_attention, message_budget_insuffisant, BUDGET_M
                 BUDGET_MINIMUM_SANS_CARTE,
                 extraire_contraintes, decrire_contraintes, minimum_pour, en_bref)
 from regles import prix_total, est_gpu_integree
-from catalogue import mention_prix, prix_anciens
+from catalogue import mention_prix, prix_anciens, prix_non_verifies
 
 ASSETS = Path(__file__).parent / "assets"
 FAVICON = str(ASSETS / "lucky-favicon.svg")
@@ -447,6 +447,8 @@ def afficher_message(i, msg, humeur=None):
                         unsafe_allow_html=True)
             # D'où viennent les prix, et lesquels sont peut-être dépassés
             st.caption(mention_prix(config))
+            if prix_non_verifies(config):
+                st.caption("Certains prix viennent de notre catalogue et peuvent être dépassés.")
             for categorie, jours in prix_anciens(config):
                 st.caption(f"⚠️ {LIBELLES[categorie]} : prix relevé il y a {jours} jours, "
                            "peut avoir changé.")

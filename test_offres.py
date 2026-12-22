@@ -191,3 +191,64 @@ def test_mention_plusieurs_dates_et_pieces_sans_offre():
     assert mention_prix(config) == ("Prix relevés à la main entre le 02/12/2026 et le "
                                     "15/12/2026, indicatifs (prix du catalogue pour les "
                                     "pièces sans offre).")
+
+
+# --- Vendeur : boutique ou tiers ---
+from catalogue import colonnes_manquantes, est_un_tiers
+
+
+def test_le_vrai_fichier_a_toutes_les_colonnes():
+    assert colonnes_manquantes() == []
+
+
+def test_colonne_vendeur_absente_signalee(tmp_path):
+    fichier = tmp_path / "offres.csv"
+    fichier.write_text("id_composant,boutique,prix_eur,url,date_releve,note\n", encoding="utf-8")
+    assert colonnes_manquantes(fichier) == ["vendeur"]
+
+
+def test_vendeur_boutique_ou_tiers_accepte():
+    lignes = [ligne(vendeur="boutique"), ligne(vendeur=" Tiers ")]
+    assert verifier_offres(lignes, CATALOGUE, AUJOURD_HUI) == []
+    assert [est_un_tiers(l) for l in lignes] == [False, True]
+
+
+def test_vendeur_vide_ou_inconnu_signale():
+    lignes = [ligne(vendeur=""), ligne(vendeur=None), ligne(vendeur="INSTYLEANDJOY")]
+    problemes = verifier_offres(lignes, CATALOGUE, AUJOURD_HUI)
+    assert len(problemes) == 3
+    assert all("vendeur" in p for p in problemes)
+
+
+def test_le_moteur_ignore_les_vendeurs_tiers(tmp_path):
+    fichier = tmp_path / "offres.csv"
+    fichier.write_text(
+        "id_composant,boutique,vendeur,prix_eur,url,date_releve,note\n"
+        "gpu03,PcComponentes,tiers,100,https://www.pccomponentes.fr/a,2026-12-15,\n"
+        "gpu03,TopAchat,boutique,459,https://www.topachat.com/b,2026-12-15,\n"
+        "cpu14,PcComponentes,tiers,50,https://www.pccomponentes.fr/c,2026-12-15,\n"
+        "cpu15,PcComponentes,,50,https://www.pccomponentes.fr/d,2026-12-15,\n",
+        encoding="utf-8",
+    )
+    offres = charger_offres(CATALOGUE, fichier, AUJOURD_HUI)
+    assert list(offres) == ["gpu03"]
+    assert [o["boutique"] for o in offres["gpu03"]] == ["TopAchat"]
+
+
+# --- Prix non vérifiés (composants sans offre) ---
+from catalogue import prix_non_verifies
+from regles import GPU_INTEGREE
+
+
+def test_prix_non_verifies_liste_les_pieces_sans_offre():
+    config = config_avec({"gpu": offre(250), "cpu": offre(95)})
+    assert prix_non_verifies(config) == ["carte_mere", "ram", "alimentation", "boitier",
+                                         "stockage", "refroidissement"]
+
+
+def test_puce_integree_jamais_comptee_comme_prix_non_verifie():
+    toutes = ("cpu", "carte_mere", "ram", "alimentation", "boitier", "stockage",
+              "refroidissement")
+    config = dict(config_avec({cat: offre(50) for cat in toutes}), gpu=GPU_INTEGREE)
+    assert prix_non_verifies(config) == []
+    assert "sans offre" not in mention_prix(config)

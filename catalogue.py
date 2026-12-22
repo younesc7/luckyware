@@ -1,6 +1,8 @@
 import csv
 from pathlib import Path
 
+from regles import est_gpu_integree
+
 DOSSIER_DATA = Path(__file__).parent / "data"
 
 COLONNES_LISTES = {
@@ -50,6 +52,9 @@ from datetime import date
 
 FICHIER_OFFRES = DOSSIER_DATA / "offres.csv"
 COLONNES_OBLIGATOIRES = ["id_composant", "boutique", "prix_eur", "url", "date_releve"]
+# « boutique » : vendu ET expédié par la boutique elle-même.
+# « tiers » : autre vendeur hébergé par la boutique (offre ignorée par le moteur).
+VENDEURS = ("boutique", "tiers")
 
 
 def lire_lignes_offres(chemin=FICHIER_OFFRES):
@@ -65,6 +70,25 @@ def lire_lignes_offres(chemin=FICHIER_OFFRES):
 def est_un_exemple(ligne):
     """Une ligne dont la note vaut « exemple » est ignorée par le moteur."""
     return (ligne.get("note") or "").strip().lower() == "exemple"
+
+
+def lire_vendeur(ligne):
+    return (ligne.get("vendeur") or "").strip().lower()
+
+
+def est_un_tiers(ligne):
+    """Offre d'un vendeur tiers : acceptée dans le fichier, mais ignorée par le moteur."""
+    return lire_vendeur(ligne) == "tiers"
+
+
+def colonnes_manquantes(chemin=FICHIER_OFFRES):
+    """Colonnes attendues mais absentes de la première ligne du fichier d'offres."""
+    chemin = Path(chemin)
+    if not chemin.exists():
+        return []
+    with open(chemin, encoding="utf-8-sig", newline="") as f:
+        presentes = csv.DictReader(f).fieldnames or []
+    return [c for c in COLONNES_OBLIGATOIRES + ["vendeur"] if c not in presentes]
 
 
 def lire_prix(texte):
@@ -95,6 +119,10 @@ def probleme_offre(ligne, ids_catalogue, aujourd_hui=None):
     for colonne in COLONNES_OBLIGATOIRES:
         if not (ligne.get(colonne) or "").strip():
             return f"colonne « {colonne} » vide ou absente"
+    # Colonne absente du fichier entier : signalée par colonnes_manquantes()
+    if "vendeur" in ligne and lire_vendeur(ligne) not in VENDEURS:
+        return (f"vendeur « {ligne['vendeur'] or ''} » invalide (écris « boutique » si l'offre est "
+                "vendue et expédiée par la boutique, sinon « tiers »)")
     id_composant = ligne["id_composant"].strip()
     if id_composant not in ids_catalogue:
         return f"« {id_composant} » n'existe pas dans le catalogue"
@@ -134,12 +162,13 @@ def verifier_offres(lignes, catalogue, aujourd_hui=None):
 def charger_offres(catalogue, chemin=FICHIER_OFFRES, aujourd_hui=None):
     """Offres valides, rangées par composant : {"gpu03": [offre, …], …}.
 
-    Les lignes d'exemple et les lignes avec un problème sont ignorées.
+    Les lignes d'exemple, les vendeurs tiers et les lignes avec un problème
+    sont ignorés.
     """
     ids = ids_du_catalogue(catalogue)
     offres = {}
     for ligne in lire_lignes_offres(chemin):
-        if est_un_exemple(ligne) or probleme_offre(ligne, ids, aujourd_hui):
+        if est_un_exemple(ligne) or est_un_tiers(ligne) or probleme_offre(ligne, ids, aujourd_hui):
             continue
         offre = {
             "boutique": ligne["boutique"].strip(),
@@ -191,6 +220,15 @@ def prix_anciens(config, aujourd_hui=None, limite=LIMITE_JOURS):
     return anciens
 
 
+def prix_non_verifies(config):
+    """Catégories dont le prix vient de notre catalogue, sans aucune offre de boutique.
+
+    La puce graphique intégrée ne s'achète pas : elle n'est jamais comptée.
+    """
+    return [categorie for categorie, composant in config.items()
+            if not composant.get("offre") and not est_gpu_integree(composant)]
+
+
 def mention_prix(config):
     """Phrase sous le total : d'où viennent les prix et quand ils ont été relevés."""
     dates = sorted({c["offre"]["date_releve"] for c in config.values() if c.get("offre")})
@@ -201,6 +239,6 @@ def mention_prix(config):
     else:
         texte = (f"Prix relevés à la main entre le {dates[0]:%d/%m/%Y} et le "
                  f"{dates[-1]:%d/%m/%Y}, indicatifs")
-    if any(not c.get("offre") for c in config.values()):
+    if prix_non_verifies(config):
         texte += " (prix du catalogue pour les pièces sans offre)"
     return texte + "."

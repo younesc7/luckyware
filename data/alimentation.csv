@@ -1,5 +1,5 @@
 id,marque,modele,prix_eur,puissance_w,certification,modulaire
-psu01,Corsair,CV550,55,550,80+ Bronze,non
+psu01,Corsair,CX550,55,550,80+ Bronze,non
 psu02,be quiet!,System Power 10 650W,70,650,80+ Bronze,non
 psu03,Corsair,RM750e,110,750,80+ Gold,oui
 psu04,be quiet!,Pure Power 12 M 750W,120,750,80+ Gold,oui

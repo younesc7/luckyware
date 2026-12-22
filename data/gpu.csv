@@ -1,9 +1,9 @@
 id,marque,fabricant,modele,prix_eur,chipset,vram_go,tdp_w,longueur_mm,alim_conseillee_w,perf_score
 gpu01,MSI,Nvidia,RTX 5060 Ventus 2X OC,710,RTX 5060,8,145,197,550,55
 gpu02,MSI,Nvidia,RTX 5060 Ti Ventus 2X OC Plus 8Go,780,RTX 5060 Ti,8,180,227,600,60
-gpu03,Gigabyte,Nvidia,RTX 5060 Ti Windforce OC 16Go,450,RTX 5060 Ti,16,180,208,650,62
+gpu03,Gigabyte,Nvidia,RTX 5060 Ti Windforce OC 16Go,1060,RTX 5060 Ti,16,180,208,650,62
 gpu04,MSI,Nvidia,RTX 5070 Gaming Trio OC,1200,RTX 5070,12,250,338,650,72
-gpu05,ASUS,Nvidia,Prime RTX 5070 OC,600,RTX 5070,12,250,306,750,72
+gpu05,ASUS,Nvidia,Prime RTX 5070 OC,1180,RTX 5070,12,250,306,750,72
 gpu06,MSI,Nvidia,RTX 5070 Ti Gaming Trio OC,1830,RTX 5070 Ti,16,300,338,750,82
 gpu07,Sapphire,AMD,Pulse RX 7600,260,RX 7600,8,165,240,550,45
 gpu08,Sapphire,AMD,Pulse RX 9070 GRE,1130,RX 9070 GRE,12,220,280,650,70

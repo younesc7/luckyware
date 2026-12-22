@@ -1,7 +1,7 @@
 id,marque,modele,prix_eur,type_ram,capacite_go,nb_barrettes,vitesse_mhz
-ram01,Corsair,Vengeance LPX 16Go (2x8),45,DDR4,16,2,3200
+ram01,Corsair,Vengeance LPX 16Go (2x8),218,DDR4,16,2,3200
 ram02,Kingston,Fury Beast 32Go (2x16),80,DDR4,32,2,3200
 ram03,Kingston,Fury Beast 16Go (2x8),70,DDR5,16,2,5600
 ram04,Corsair,Vengeance 32Go (2x16),120,DDR5,32,2,6000
-ram05,G.Skill,Trident Z5 RGB 32Go (2x16),140,DDR5,32,2,6400
+ram05,G.Skill,Trident Z5 RGB 32Go (2x16),890,DDR5,32,2,6400
 ram06,Corsair,Vengeance 64Go (2x32),240,DDR5,64,2,6000

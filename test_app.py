@@ -300,7 +300,7 @@ def test_sans_offre_tirets_et_prix_du_catalogue(appli, monkeypatch):
     jusqu_aux_precisions(appli)
     ecrire(appli, "non")
     tableau = appli.table[-1].value
-    assert set(tableau["Boutique"]) == {"—"} and set(tableau["Lien"]) == {"—"}
+    assert set(tableau["Boutique"]) == {"prix non vérifié"} and set(tableau["Lien"]) == {"—"}
     assert "Prix du catalogue, indicatifs." in [c.value for c in appli.caption]
 
 
@@ -315,3 +315,13 @@ def test_message_si_des_prix_ne_sont_pas_verifies(appli, catalogue_sans_offres):
 
 def test_pas_de_message_si_tous_les_prix_ont_une_offre(appli_avec_offres):
     assert PRIX_DEPASSES not in [c.value for c in appli_avec_offres.caption]
+
+
+def test_la_puce_integree_garde_le_tiret(appli, catalogue_sans_offres):
+    ecrire(appli, "600 €")
+    ecrire(appli, "Bureautique")
+    ecrire(appli, "non")
+    tableau = appli.table[-1].value.set_index("Catégorie")
+    assert tableau.loc["Carte graphique", "Composant"] == "Intégrée au processeur"
+    assert tableau.loc["Carte graphique", "Boutique"] == "—"
+    assert tableau.loc["Processeur", "Boutique"] == "prix non vérifié"

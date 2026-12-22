@@ -419,12 +419,18 @@ def bulle_moi(cle, texte):
 def ligne_du_tableau(categorie, composant):
     """Une ligne du tableau : composant, prix, boutique et lien (s'il y a une offre)."""
     offre = composant.get("offre")
+    if offre:
+        boutique = offre["boutique"]
+    elif est_gpu_integree(composant):
+        boutique = "—"  # la puce intégrée ne s'achète pas
+    else:
+        boutique = "prix non vérifié"
     return {
         "Catégorie": LIBELLES[categorie],
         "Composant": "Intégrée au processeur" if est_gpu_integree(composant)
         else f"{composant['marque']} {composant['modele']}",
         "Prix (€)": composant["prix_eur"],
-        "Boutique": offre["boutique"] if offre else "—",
+        "Boutique": boutique,
         # Lien Markdown : Streamlit l'ouvre dans un nouvel onglet
         "Lien": f"[Voir sur {offre['boutique']}]({offre['url']})" if offre else "—",
     }
